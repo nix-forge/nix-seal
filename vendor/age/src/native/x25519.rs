@@ -11,7 +11,6 @@ use age_core::{
     secrecy::{ExposeSecret, SecretString},
 };
 use base64::{prelude::BASE64_STANDARD_NO_PAD, Engine};
-use rand::rngs::OsRng;
 use subtle::ConstantTimeEq;
 use x25519_dalek::{EphemeralSecret, PublicKey, StaticSecret};
 use zeroize::Zeroize;
@@ -67,8 +66,7 @@ impl std::str::FromStr for Identity {
 impl Identity {
     /// Generates a new secret key.
     pub fn generate() -> Self {
-        let rng = OsRng;
-        Identity(StaticSecret::random_from_rng(rng))
+        Identity(StaticSecret::random())
     }
 
     /// Serializes this secret key as a string.
@@ -199,8 +197,7 @@ impl crate::Recipient for Recipient {
         &self,
         file_key: &FileKey,
     ) -> Result<(Vec<Stanza>, HashSet<String>), EncryptError> {
-        let rng = OsRng;
-        let esk = EphemeralSecret::random_from_rng(rng);
+        let esk = EphemeralSecret::random();
         let epk: PublicKey = (&esk).into();
         let shared_secret = esk.diffie_hellman(&self.0);
 

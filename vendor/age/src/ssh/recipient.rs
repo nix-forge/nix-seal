@@ -18,6 +18,7 @@ use nom::{
     sequence::{pair, preceded, separated_pair},
     IResult, Parser,
 };
+#[cfg(feature = "ssh-rsa")]
 use rand::rngs::OsRng;
 #[cfg(feature = "ssh-rsa")]
 use rsa::{traits::PublicKeyParts, Oaep};
@@ -185,7 +186,7 @@ impl crate::Recipient for Recipient {
             Recipient::SshEd25519(ssh_key, ed25519_pk) => {
                 let pk: X25519PublicKey = ed25519_pk.to_montgomery().to_bytes().into();
 
-                let esk = EphemeralSecret::random_from_rng(OsRng);
+                let esk = EphemeralSecret::random();
                 let epk: X25519PublicKey = (&esk).into();
 
                 let tweak: StaticSecret =

@@ -21,11 +21,13 @@ files with public PEM fixtures. Never use these identities for real secrets.
 
 The patch removes native `tag` and `tagpq` recipients, which nix-seal does not
 accept, and their P-256, HPKE, ML-KEM and SHA-3 dependencies from this crate.
-The released X25519, scrypt, stream encryption and plugin implementations are
-unchanged. SSH adds conditional compilation around the existing RSA
-implementation:
+The X25519 and SSH Ed25519 paths use the fixed Dalek dependency generation.
+X25519 key generation calls the upgraded crate's operating-system randomness
+API. Recipient encoding, key derivation and stanza formats follow the
+published age implementation. SSH adds conditional compilation around the
+existing RSA implementation:
 `ssh` retains Ed25519, and only the independent legacy workspace selects
-`ssh-rsa`. Retained cryptographic operations are unchanged. Released `age-core`
+`ssh-rsa`. Released `age-core`
 still uses HPKE's allocation-only surface,
 without its P-256 feature. The unused upstream tagpq test-vector asset is retained
 unchanged. The upstream development lockfile is removed.

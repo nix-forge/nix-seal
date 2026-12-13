@@ -204,8 +204,8 @@ pub fn normalize_migration_recipient(recipient: &str) -> Result<String, CryptoEr
 fn normalize_rsa_migration_recipient(value: &str) -> Result<String, CryptoError> {
     let mut public = ssh_key::PublicKey::from_openssh(value).map_err(|_| CryptoError::Recipient)?;
     let key = public.key_data().rsa().ok_or(CryptoError::Recipient)?;
-    let modulus = key.n.as_positive_bytes().ok_or(CryptoError::Recipient)?;
-    let exponent = key.e.as_positive_bytes().ok_or(CryptoError::Recipient)?;
+    let modulus = key.n().as_bytes();
+    let exponent = key.e().as_bytes();
     let first = modulus.first().copied().ok_or(CryptoError::Recipient)?;
     let bits = modulus
         .len()
@@ -1273,12 +1273,14 @@ QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB\n\
             modulus[0] = 1 << ((bits - 1) % 8);
             let last = modulus.last_mut().ok_or("empty test modulus")?;
             *last = if odd_modulus { 1 } else { 2 };
-            let key = ssh_key::public::KeyData::Rsa(ssh_key::public::RsaPublicKey {
-                e: ssh_key::Mpint::from_positive_bytes(&exponent.to_be_bytes())
-                    .map_err(|_| "invalid test exponent")?,
-                n: ssh_key::Mpint::from_positive_bytes(&modulus)
-                    .map_err(|_| "invalid test modulus")?,
-            });
+            let exponent = ssh_key::Mpint::from_bytes(&exponent.to_be_bytes())
+                .map_err(|_| "invalid test exponent")?;
+            let modulus =
+                ssh_key::Mpint::from_bytes(&modulus).map_err(|_| "invalid test modulus")?;
+            let key = ssh_key::public::KeyData::Rsa(
+                ssh_key::public::RsaPublicKey::new(exponent, modulus)
+                    .map_err(|_| "invalid test RSA public key")?,
+            );
             let key = ssh_key::PublicKey::new(key, "public migration comment")
                 .to_openssh()
                 .map_err(|_| "invalid test public key")?;

@@ -146,7 +146,7 @@ version = "0.9"
 optional = true
 
 [dependencies.curve25519-dalek]
-version = "4"
+version = "5.1"
 optional = true
 
 [dependencies.futures]
@@ -227,8 +227,8 @@ features = [
 optional = true
 
 [dependencies.x25519-dalek]
-version = "2"
-features = ["static_secrets"]
+version = "3"
+features = ["getrandom", "static_secrets"]
 
 [dependencies.zeroize]
 version = "1"
