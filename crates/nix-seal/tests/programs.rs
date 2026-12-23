@@ -12,7 +12,7 @@ mod common;
 
 use std::fmt::Write;
 use std::fs;
-use std::path::Path;
+use std::io::ErrorKind;
 
 use common::Lab;
 
@@ -186,10 +186,11 @@ fn ssh_gets_a_fixed_command() {
 
 #[test]
 fn local_uses_sudo_only_for_a_missing_key() {
-    // Never touch the key of the machine that runs this test.
-    if Path::new("/var/lib/nix-seal/target.key.pub").exists()
-        || rustix::process::geteuid().is_root()
-    {
+    // Never touch the key of the machine that runs this test. The macOS build sandbox
+    // forbids even to look for it, so go on only if it is certainly absent.
+    let absent = fs::symlink_metadata("/var/lib/nix-seal/target.key.pub")
+        .is_err_and(|error| error.kind() == ErrorKind::NotFound);
+    if !absent || rustix::process::geteuid().is_root() {
         return;
     }
     let lab = Lab::filled("local");
