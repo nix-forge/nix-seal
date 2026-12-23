@@ -1,5 +1,4 @@
-self:
-args@{
+{
   config,
   lib,
   pkgs,
@@ -8,361 +7,272 @@ args@{
 }:
 let
   cfg = config.nixSeal;
-  configName = args.configName or null;
-  nixSealDefaultConfiguration = args.nixSealDefaultConfiguration or null;
-  configurationSelector = if configName == null then null else "nixosConfigurations.${configName}";
-  isDefaultConfiguration =
-    configurationSelector != null && nixSealDefaultConfiguration == configurationSelector;
-  inherit (import ./support.nix { inherit lib pkgs; }) groupCredentials;
-  embeddedHomeManagerUsers =
-    if builtins.hasAttr "home-manager" config then
-      builtins.attrNames (config."home-manager".users or { })
-    else
-      [ ];
-  serviceManagerUsers = lib.filter (
-    user:
-    let
-      home = config.home-manager.users.${user};
-      seal = home.nixSeal or { };
-      outputs = builtins.attrValues (seal.secrets or { }) ++ builtins.attrValues (seal.templates or { });
-    in
-    (seal.enable or false)
-    && lib.any (
-      output:
-      (output.restartUnits or [ ]) != [ ]
-      || (output.reloadUnits or [ ]) != [ ]
-      || (output.serviceCredentials or [ ]) != [ ]
-    ) outputs
-  ) embeddedHomeManagerUsers;
-  startUserManager =
-    user:
-    pkgs.writeShellScript "nix-seal-start-user-manager" (
-      (import ../lib/render-text.nix) ./scripts/nix-seal-start-user-manager.sh {
-        pkgs_coreutils = pkgs.coreutils;
-        lib_escapeShellArg_user = lib.escapeShellArg user;
-        pkgs_systemd = pkgs.systemd;
-      }
-    );
-  runtimeArguments =
-    command: users:
-    [
-      (lib.getExe cfg.package)
-      "__linux-runtime"
+  activate = lib.getExe' cfg.package "nix-seal-activate";
+  systemctl = lib.getExe' config.systemd.package "systemctl";
+  escape = utils.escapeSystemdExecArgs;
+  # systemd-sysusers.service is also an alias of userborn.service.
+  accounts = if config.services.userborn.enable then "userborn" else "systemd-sysusers";
+  accountsAreUnit = config.services.userborn.enable || config.systemd.sysusers.enable;
+  hasUsers = with cfg.documents.users; secrets ++ templates != [ ];
+
+  # File systems other than "/" that contain the key.
+  keyFileSystems = lib.filter (fs: lib.hasPrefix "${fs.mountPoint}/" cfg.identity) (
+    lib.attrValues config.fileSystems
+  );
+  lateFileSystems = lib.filter (fs: !utils.fsNeededForBoot fs) keyFileSystems;
+  # The deepest noauto one.
+  keyMounts = lib.sortOn lib.stringLength (
+    map (fs: fs.mountPoint) (lib.filter (fs: lib.elem "noauto" fs.options) keyFileSystems)
+  );
+  keyMount = lib.last ([ "/" ] ++ keyMounts); # "/" only until the assertion below fires
+  keyMountUnit = "${utils.escapeSystemdPath keyMount}.mount";
+
+  run =
+    command: argument:
+    escape [
+      activate
       command
-      "--root"
-      cfg.linux.volatileRuntime.root
-    ]
-    ++ lib.concatMap (user: [
-      "--user"
-      user
-    ]) users;
-  prepare = lib.escapeShellArgs (runtimeArguments "prepare" embeddedHomeManagerUsers);
-  mountRuntime = (import ../lib/render-text.nix) ./scripts/nixos-mount-runtime.sh {
-    pkgs_util_linux = pkgs.util-linux;
-    lib_escapeShellArg_cfg_linux_volatileRuntime_root = lib.escapeShellArg cfg.linux.volatileRuntime.root;
-    pkgs_coreutils = pkgs.coreutils;
+      argument
+    ];
+  # At boot nothing is restarted, because the first delivery reports no change.
+  # try-restart leaves stopped units alone. Waiting for the jobs would deadlock,
+  # because the units wait for this one.
+  deliver = pkgs.callPackage ./apply.nix {
+    nix-seal = cfg.package;
+    document = cfg.documentFiles.system;
+    restart = "${systemctl} --no-block try-restart -- \"$unit\"";
+    reload = "${systemctl} --no-block try-reload-or-restart -- \"$unit\"";
   };
-  runtimeActivation =
-    (import ../lib/writers.nix { inherit (pkgs) lib; }).writeBashTemplate { inherit pkgs; }
-      {
-        name = "nix-seal-runtime-activation";
-        src = ./scripts/runtime-activation.sh;
-        replacements = {
-          bash = lib.getExe pkgs.bash;
-          inherit mountRuntime;
-          # This snippet can run before NixOS creates the target user accounts.
-          prepare = lib.escapeShellArgs (runtimeArguments "prepare" [ ]);
-        };
-      };
-  runtimeDeps = lib.optional cfg.linux.volatileRuntime.enable "nixSealRuntime";
-  bootPhases = [
-    "users"
-    "activation"
-    "services"
-  ];
-  bootActivationCommands = lib.concatMap (
-    phase:
-    lib.optional (builtins.hasAttr phase cfg.activationSpecs) (
-      utils.escapeSystemdExecArgs [
-        (lib.getExe cfg.package)
-        "activate"
-        "--spec"
-        cfg.activationSpecs.${phase}
-        "--identity"
-        cfg.identityFile
-      ]
-    )
-  ) bootPhases;
-  credentialId = value: builtins.head (lib.splitString ":" (toString value));
-  activate =
-    spec:
-    ((import ../lib/render-text.nix) ./scripts/nixos-activate.sh {
-      lib_getExe_cfg_package = lib.getExe cfg.package;
-      inherit spec;
-      lib_escapeShellArg_cfg_identityFile = lib.escapeShellArg cfg.identityFile;
-    });
+
+  # Assertions for passwords that would arrive after the accounts.
+  latePasswords =
+    kind:
+    lib.concatLists (
+      lib.mapAttrsToList (
+        name: entry:
+        map (user: {
+          assertion = entry.neededForUsers;
+          message = "nix-seal: the password file of user '${user.name}' is delivered after accounts are created. Set: nixSeal.${kind}.${lib.strings.escapeNixIdentifier name}.neededForUsers = true";
+        }) (lib.filter (user: user.hashedPasswordFile == entry.path) (lib.attrValues config.users.users))
+      ) cfg.${kind}
+    );
+
+  common = {
+    after = [ "systemd-remount-fs.service" ] ++ lib.optional cfg.deferred keyMountUnit;
+    before = [
+      "shutdown.target"
+      "sysinit-reactivation.target"
+    ];
+    conflicts = [ "shutdown.target" ];
+    # Restarting would also restart every service that requires the unit.
+    # A switch runs nix-seal-update.service instead.
+    restartIfChanged = false;
+    unitConfig = {
+      DefaultDependencies = false;
+      RequiresMountsFor = lib.mkIf (!cfg.deferred) cfg.identity;
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      LimitCORE = 0;
+      MemorySwapMax = 0;
+    };
+  };
+  sandboxed = {
+    requires = [ "nix-seal-prepare.service" ];
+    after = [ "nix-seal-prepare.service" ];
+    serviceConfig = {
+      UMask = "0077";
+      CapabilityBoundingSet = "CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER";
+      LockPersonality = true;
+      MemoryDenyWriteExecute = true;
+      NoNewPrivileges = true;
+      PrivateDevices = true;
+      PrivateNetwork = true;
+      ProtectClock = true;
+      ProtectControlGroups = true;
+      ProtectHome = "read-only";
+      ProtectHostname = true;
+      ProtectKernelLogs = true;
+      ProtectKernelModules = true;
+      ProtectKernelTunables = true;
+      ProtectProc = "invisible";
+      ProtectSystem = "strict";
+      ReadWritePaths = cfg.root;
+      RestrictAddressFamilies = "AF_UNIX";
+      RestrictNamespaces = true;
+      RestrictRealtime = true;
+      RestrictSUIDSGID = true;
+      SystemCallArchitectures = "native";
+      SystemCallFilter = "@system-service";
+    };
+  };
 in
 {
   imports = [
-    ((import ./shared.nix) {
-      inherit self;
-      targetKind = "nixOs";
-      runtimeDirectory = "/run/nix-seal/system";
-      runtimeStorage = "volatile-tmpfs-noswap";
-      serviceManager = "systemd-system";
-      serviceExecutable = "/run/current-system/sw/bin/systemctl";
-      supportsServiceCredentials = true;
-      homeManagerRuntimeIdentity = false;
-      serviceCredentialConfig =
-        bindings:
-        let
-          grouped = groupCredentials bindings;
-        in
-        {
-          systemd.services = lib.mapAttrs (_: credentials: {
-            after = [ "nix-seal-activate.service" ];
-            requires = [ "nix-seal-activate.service" ];
-            serviceConfig = {
-              LoadCredential = lib.mkAfter credentials;
-              PrivateMounts = lib.mkDefault true;
-            };
-          }) grouped;
-          assertions = lib.mapAttrsToList (unit: credentials: {
-            assertion =
-              let
-                expectedNames = map credentialId credentials;
-                configuredNames = map credentialId (
-                  lib.toList config.systemd.services.${unit}.serviceConfig.LoadCredential
-                );
-              in
-              lib.all (name: lib.count (configured: configured == name) configuredNames == 1) expectedNames;
-            message = "systemd service ${unit}.service has a LoadCredential name that conflicts with nixSeal";
-          }) grouped;
-        };
+    (import ./options.nix {
+      rootGroup = "root";
+      users = true;
+      target = if config.networking.hostName == "" then null else lib.toLower config.networking.hostName;
+      identity = "/var/lib/nix-seal/target.key";
+      enrol =
+        target: add:
+        "On that machine, run: ${add} --local\nOr from another one: ${add} --ssh ${lib.escapeShellArg "root@${target}"}";
     })
   ];
-  options.nixSeal.installerMode = lib.mkOption {
+
+  options.nixSeal.deferred = lib.mkOption {
     type = lib.types.bool;
     default = false;
     description = ''
-      Explicitly enable installer-only partitioning activation-spec
-      generation. This does not schedule an activation script; reviewed
-      installer orchestration must transport the public spec and ciphertext
-      artifacts over its protected channel and invoke `nix-seal activate`
-      with an out-of-store target identity.
+      The key is on a `noauto` file system that is mounted later, for example
+      after a passphrase. Boot and switches succeed without it, and
+      `nix-seal.service` starts with the mount. Let services that need secrets
+      be `wantedBy` and `requires` `nix-seal.service`, and start `after` it.
     '';
   };
-  options.nixSeal.linux.volatileRuntime = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Use a root-managed noswap tmpfs for nix-seal plaintext runtime generations.";
-    };
-    root = lib.mkOption {
-      type = lib.types.str;
-      default = "/run/nix-seal";
-      readOnly = true;
-      description = "Fixed shared Linux tmpfs mount root.";
-    };
-    size = lib.mkOption {
-      type = lib.types.strMatching "[1-9][0-9]*[mMgG]";
-      default = "256m";
-      description = "Bounded total capacity of the Linux nix-seal tmpfs.";
-    };
-  };
+
   config = lib.mkMerge [
-    (lib.mkIf cfg.enable {
-      nixSeal.runtimeStorage = lib.mkDefault (
-        if cfg.linux.volatileRuntime.enable then "volatile-tmpfs-noswap" else "persistent"
-      );
-      fileSystems.${cfg.linux.volatileRuntime.root} = lib.mkIf cfg.linux.volatileRuntime.enable {
-        device = "tmpfs";
-        fsType = "tmpfs";
-        options = [
-          # The mount root must be traversable by embedded Home Manager users;
-          # its system and per-user children remain private 0700 directories.
-          "mode=0711"
-          "size=${cfg.linux.volatileRuntime.size}"
-          "nosuid"
-          "nodev"
-          "noexec"
-          "noswap"
-        ];
+    {
+      nixSeal = {
+        instance = "system";
+        root = "/run/nix-seal";
       };
-      warnings = lib.optional cfg.installerMode ''
-        nixSeal installer mode is active: partitioning is not scheduled by the
-        normal NixOS activation graph. Invoke the generated activation spec only
-        from reviewed installer orchestration over a protected channel.'';
+    }
+    (lib.mkIf (cfg.directory != null) {
+      environment.systemPackages = [ cfg.package ];
+
       assertions = [
         {
-          assertion = !(cfg.activationSpecs ? partitioning) || cfg.installerMode;
-          message = "nixSeal partitioning-phase secrets require explicit nixSeal.installerMode=true; the module never schedules partitioning activation automatically";
+          assertion = cfg.deferred -> keyMounts != [ ];
+          message = "nix-seal: nixSeal.deferred needs a file system with the noauto option that contains ${cfg.identity}. Add it to fileSystems, or unset deferred";
         }
         {
-          assertion =
-            !(cfg.activationSpecs ? users)
-            || lib.all (secret: secret.owner == "root" && secret.group == "root") (
-              builtins.attrValues (lib.filterAttrs (_: secret: secret.phase == "users") cfg.secrets)
-            );
-          message = "nixSeal users-phase secrets must be owned by root:root until user accounts exist";
+          assertion = !(cfg.deferred && hasUsers);
+          message = "nix-seal: accounts are created before a deferred key is available. Unset nixSeal.deferred or neededForUsers";
         }
         {
-          assertion =
-            !(cfg.activationSpecs ? users)
-            || lib.all (template: template.owner == "root" && template.group == "root") (
-              builtins.attrValues (lib.filterAttrs (_: template: template.phase == "users") cfg.templates)
-            );
-          message = "nixSeal users-phase templates must be owned by root:root until user accounts exist";
+          assertion = hasUsers && !cfg.deferred -> lateFileSystems == [ ];
+          message = "nix-seal: neededForUsers needs the key before accounts are created. Set:${
+            lib.concatMapStrings (
+              fs: " fileSystems.${builtins.toJSON fs.mountPoint}.neededForBoot = true;"
+            ) lateFileSystems
+          }";
         }
-      ];
-      system.activationScripts = lib.mkMerge [
-        (lib.mkIf cfg.linux.volatileRuntime.enable {
-          nixSealRuntime = {
-            # Custom fileSystems mounts are normally started by systemd after
-            # switch activation. Mount this fixed, declarative tmpfs before
-            # validating or writing any nix-seal runtime state.
-            deps = [
-              "etc"
-              "specialfs"
-            ];
-            text = "${runtimeActivation}";
-          };
-          nixSealRuntimeUsers = {
-            deps = [
-              "users"
-              "nixSealRuntime"
-            ];
-            text = prepare;
-          };
-        })
-        (lib.mkIf (cfg.activationSpecs ? users) {
-          users.deps = lib.mkAfter [ "nixSealUsers" ];
-          nixSealUsers = {
-            deps = [ "specialfs" ] ++ runtimeDeps;
-            text = activate cfg.activationSpecs.users;
-          };
-        })
-        (lib.mkIf (cfg.activationSpecs ? activation) {
-          nixSeal = {
-            deps = [ "users" ] ++ runtimeDeps;
-            text = activate cfg.activationSpecs.activation;
-          };
-        })
-        (lib.mkIf (cfg.activationSpecs ? services) {
-          nixSealServices = {
-            deps = (if cfg.activationSpecs ? activation then [ "nixSeal" ] else [ "users" ]) ++ runtimeDeps;
-            text = activate cfg.activationSpecs.services;
-          };
-        })
-      ];
-      # User managers can start for lingering users before normal login sessions.
-      # Both they and embedded Home Manager need the private runtime roots first.
-      systemd.services = lib.mkMerge [
-        (lib.listToAttrs (
-          map (
-            user:
-            lib.nameValuePair "home-manager-${user}" {
-              # Home Manager runs as the profile owner. Only this root-owned setup
-              # command starts the user manager; secret activation stays unprivileged.
-              serviceConfig.ExecStartPre = lib.mkBefore [ "+${startUserManager user}" ];
-            }
-          ) serviceManagerUsers
-        ))
-        (lib.mkIf cfg.linux.volatileRuntime.enable (
+        {
+          assertion = config.boot.kernelPackages.kernelAtLeast "6.4";
+          message = "nix-seal: a tmpfs that is never swapped needs Linux 6.4 or later. Set a newer boot.kernelPackages";
+        }
+      ]
+      ++ latePasswords "secrets"
+      ++ latePasswords "templates";
+
+      # Runs before anything is stopped. Not in an installer or an image build,
+      # where the machine has no key yet, and not while a deferred key is locked.
+      system.preSwitchChecks.nix-seal = ''
+        if [[ -d /run/systemd/system ]]${lib.optionalString cfg.deferred " && ${lib.getExe' pkgs.util-linux "mountpoint"} -q ${lib.escapeShellArg keyMount}"}; then
+          ${lib.concatMapStringsSep "\n  " (file: "${activate} check ${file}") (
+            lib.attrValues cfg.documentFiles
+          )}
+        fi
+      '';
+
+      systemd.services = {
+        # A mount made inside a sandbox would be invisible to everything else.
+        nix-seal-prepare = lib.mkMerge [
+          common
           {
-            "user@" = lib.mkIf (embeddedHomeManagerUsers != [ ]) {
-              after = [ "nix-seal-runtime.service" ];
-              # Do not stop login sessions when runtime preparation restarts.
-              wants = [ "nix-seal-runtime.service" ];
+            description = "Prepare the nix-seal file system and key";
+            serviceConfig = {
+              # A problem with the public half must not stop a delivery, and a
+              # missing key does so by itself. On a volume that is unlocked by
+              # hand, no key is created by accident.
+              ExecStart = [
+                (run "mount" cfg.root)
+              ]
+              ++ lib.optional (!cfg.deferred) "-${run "keygen" cfg.identity}";
+              # keygen prints the public key each time.
+              StandardOutput = "null";
+              StandardError = "journal";
             };
           }
-          // lib.genAttrs (map (user: "home-manager-${user}") embeddedHomeManagerUsers) (_: {
-            after = [ "nix-seal-runtime.service" ];
-            requires = [ "nix-seal-runtime.service" ];
-          })
-        ))
-        {
-          nix-seal-runtime = lib.mkIf cfg.linux.volatileRuntime.enable {
-            description = "Prepare nix-seal Linux volatile runtime";
-            wantedBy = [ "multi-user.target" ];
-            before = [ "nix-seal-activate.service" ];
-            after = [ "local-fs.target" ];
-            unitConfig.RequiresMountsFor = cfg.linux.volatileRuntime.root;
+        ];
+
+        # Boot. Ordered before sysinit.target, so ordinary services find their
+        # secrets without naming this unit; `requires` it to depend on success.
+        nix-seal = lib.mkMerge [
+          common
+          sandboxed
+          {
+            description = "Deliver nix-seal secrets";
+            after = [ "systemd-sysusers.service" ];
+            before = [ "sysinit.target" ];
+            wantedBy = [ (if cfg.deferred then keyMountUnit else "sysinit.target") ];
+            # A switch starts it again after a failed boot.
+            requiredBy = lib.mkIf (!cfg.deferred) [ "sysinit-reactivation.target" ];
+            unitConfig.AssertPathIsMountPoint = lib.mkIf cfg.deferred keyMount;
             serviceConfig = {
-              Type = "oneshot";
               RemainAfterExit = true;
-              UMask = "0077";
-              ExecStart = utils.escapeSystemdExecArgs (runtimeArguments "prepare" embeddedHomeManagerUsers);
+              ExecStart = deliver;
             };
-          };
-          nix-seal-activate = {
-            description = "Materialize nix-seal runtime generation";
-            wantedBy = [ "multi-user.target" ];
-            before = [ "multi-user.target" ];
-            after = [ "local-fs.target" ];
-            requires = lib.optional cfg.linux.volatileRuntime.enable "nix-seal-runtime.service";
-            wants = lib.optional cfg.linux.volatileRuntime.enable "nix-seal-runtime.service";
-            unitConfig.RequiresMountsFor = lib.optional cfg.linux.volatileRuntime.enable cfg.linux.volatileRuntime.root;
-            serviceConfig = {
-              Type = "oneshot";
-              RemainAfterExit = true;
-              UMask = "0077";
-              ExecStart = bootActivationCommands;
-            };
-          };
-        }
-      ];
+          }
+        ];
+
+        # Switch. The target is restarted by switch-to-configuration after the
+        # new accounts and units are in place and before services restart.
+        # Nothing starts this at boot, except the mount of a deferred key.
+        nix-seal-update = lib.mkMerge [
+          common
+          sandboxed
+          {
+            description = "Deliver changed nix-seal secrets and restart their users";
+            after = [
+              "systemd-sysusers.service"
+              "nix-seal.service"
+            ];
+            wantedBy = lib.mkIf cfg.deferred [ keyMountUnit ];
+            requiredBy = [ "sysinit-reactivation.target" ];
+            unitConfig.ConditionPathIsMountPoint = lib.mkIf cfg.deferred keyMount;
+            # Without neededForUsers, remove what an earlier configuration left.
+            serviceConfig.ExecStart = [
+              deliver
+            ]
+            ++ lib.optional (!hasUsers) (run "apply" cfg.documentFiles.users);
+          }
+        ];
+
+        nix-seal-users = lib.mkIf (hasUsers && accountsAreUnit) (
+          lib.mkMerge [
+            common
+            sandboxed
+            {
+              description = "Deliver nix-seal secrets for user accounts";
+              before = [ "${accounts}.service" ];
+              wantedBy = [ "${accounts}.service" ];
+              requiredBy = [ "sysinit-reactivation.target" ];
+              serviceConfig.ExecStart = run "apply" cfg.documentFiles.users;
+            }
+          ]
+        );
+        # The path of a password file never changes, only its content.
+        ${accounts} = lib.mkIf (hasUsers && accountsAreUnit) {
+          restartTriggers = [ cfg.documentFiles.users ];
+        };
+      };
+
+      # Without userborn or sysusers, accounts are created by the activation
+      # script, before systemd starts. It touches no unit.
+      system.activationScripts = lib.mkIf (hasUsers && !accountsAreUnit) {
+        users.deps = [ "nixSealUsers" ];
+        nixSealUsers = {
+          deps = [ "specialfs" ];
+          text = ''
+            {
+              ${activate} mount ${cfg.root} &&
+                ${activate} apply ${cfg.documentFiles.users}
+            } || false
+          '';
+        };
+      };
     })
-    {
-      nixSeal.deploymentTargets = lib.mkAfter (
-        lib.concatMap (
-          user: config.home-manager.users.${user}.nixSeal.deploymentTargets or [ ]
-        ) embeddedHomeManagerUsers
-      );
-      system.preSwitchChecks.nixSealReadiness = lib.mkIf (cfg.deploymentTargets != [ ]) (
-        let
-          check =
-            destination:
-            let
-              command = lib.escapeShellArgs (
-                lib.optionals (destination.user != null) [
-                  "${pkgs.util-linux}/bin/runuser"
-                  "--user"
-                  destination.user
-                  "--"
-                ]
-                ++ [
-                  (lib.getExe cfg.package)
-                  "readiness"
-                ]
-                ++ lib.concatMap (spec: [
-                  "--spec"
-                  (toString spec)
-                ]) destination.specs
-                ++ [
-                  "--deployment"
-                  (toString cfg.deploymentFile)
-                ]
-                ++ lib.optionals (configurationSelector != null) [
-                  "--configuration"
-                  configurationSelector
-                ]
-                ++ lib.optionals isDefaultConfiguration [ "--default-configuration" ]
-              );
-            in
-            lib.optionalString (destination.specs != [ ]) (
-              (import ../lib/render-text.nix) ./scripts/nixos-check-target-readiness.sh { inherit command; }
-            );
-        in
-        (import ../lib/render-text.nix) ./scripts/nixos-check-deployment-readiness.sh {
-          lib_concatMapStringsSep_n_check_cfg_deploymentTargets =
-            lib.concatMapStringsSep "\n" check
-              cfg.deploymentTargets;
-        }
-      );
-      system.systemBuilderCommands = lib.mkIf (cfg.deploymentTargets != [ ]) ''
-        ln -s ${cfg.deploymentFile} "$out/nix-seal-deployment.json"
-      '';
-    }
   ];
 }

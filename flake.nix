@@ -1,38 +1,69 @@
 {
-  description = "Security-first secret management for Nix";
+  description = "Post-quantum secrets for NixOS, nix-darwin and Home Manager";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    systems.url = "github:nix-systems/default";
-    flake-parts.url = "github:hercules-ci/flake-parts";
-    flake-schemas.url = "https://flakehub.com/f/DeterminateSystems/flake-schemas/0";
-    cctv = {
-      url = "github:C2SP/CCTV";
-      flake = false;
-    };
-    home-manager = {
-      url = "github:nix-community/home-manager";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    nix-darwin = {
-      url = "github:nix-darwin/nix-darwin";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-  };
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
-    inputs:
+    { self, nixpkgs }:
     let
-      inherit (inputs.nixpkgs) lib;
-      systems = lib.filter (system: system != "x86_64-darwin") (import inputs.systems);
-    in
-    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
-      inherit systems;
-      imports = [
-        ./flake/build-platform.nix
-        ./flake/ci-checks.nix
-        ./flake/partitions.nix
-        ./flake/production.nix
+      inherit (nixpkgs) lib;
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
       ];
+      each = f: lib.genAttrs systems (system: f system nixpkgs.legacyPackages.${system});
+    in
+    {
+      packages = each (
+        system: pkgs: {
+          default = pkgs.callPackage ./nix/package.nix { };
+          nix-seal = self.packages.${system}.default;
+          site = import ./nix/site.nix {
+            inherit pkgs;
+            package = self.packages.${system}.default;
+          };
+        }
+      );
+
+      nixosModules.default = ./nix/modules/nixos.nix;
+      darwinModules.default = ./nix/modules/darwin.nix;
+      homeModules.default = ./nix/modules/home-manager.nix;
+
+      checks = each (
+        system: pkgs:
+        import ./nix/tests {
+          inherit pkgs;
+          package = self.packages.${system}.default;
+        }
+        // {
+          inherit (self.packages.${system}) site;
+        }
+      );
+
+      formatter = each (_: pkgs: pkgs.nixfmt-tree);
+
+      devShells = each (
+        system: pkgs: {
+          default = pkgs.mkShell {
+            # See nix/package.nix. The fuzz targets link libstdc++.
+            AWS_LC_SYS_USE_SYSTEM = 0;
+            LD_LIBRARY_PATH = lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ];
+            inputsFrom = [ self.packages.${system}.default ];
+            packages = [
+              pkgs.cargo-deny
+              pkgs.cargo-fuzz
+              pkgs.cargo-mutants
+              pkgs.cargo-nextest
+              pkgs.clippy
+              pkgs.deadnix
+              pkgs.nixfmt
+              pkgs.openssl_4_1
+              pkgs.rustfmt
+              pkgs.statix
+            ];
+          };
+        }
+      );
     };
 }

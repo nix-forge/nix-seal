@@ -1,0 +1,29 @@
+{
+  "admins": {
+    "laptop": {
+      "encryption": "e6dfde19eef2e51962186de33d1758f32a4b72d4f252eecaa4f78836d612d9b033fd3a4a6048e0ca381531f989ded8d8e3b8f97babf14f13a79f5fc0f874e3be",
+      "signing": "e20ed248b82c9562e0bdec9808649ac2b23206364cdc55e9792c78cb90b502f4a4aa73960822ee07d18ba2c671a752341aaa94485d174f12772dd7fc9f865a0d"
+    }
+  },
+  "format": "nix-seal/manifest/v1",
+  "recovery": {
+    "encryption": "cdd8ee7622187b6bab165fd874420fe89104766d50a25a153a15274ed98b91a57ce2ee48fe5af914642d8863cc6a21440e97b1a858ed7df573d21fc31bd6e2e5",
+    "file": "83bcfc818793c284681c344f4f08e9da9eb65daac693494d41c82057e0f17945fb1b0a46fc73719f609c3cd4eefe3f92f7a7578887e8ca4b495e6df5112ef717"
+  },
+  "repository": "5a4eb663b650c690230319ba451bc9c5",
+  "secrets": {
+    "golden/secret": {
+      "rotate": "example reason",
+      "sha512": "6ed9863b624a05ba6a3aa130ac7727a5c7e421e0b35dc0570c28308bdb4b7c08d26b5cf00db33c1db1e3bb631f3f84176304f6504712c5a30defea2ac6b5ed44",
+      "targets": [
+        "alice@desktop"
+      ],
+      "updated": "2026-12-21"
+    }
+  },
+  "serial": 42,
+  "suite": "cms-mlkem1024-p384-aes256gcm/mldsa87/v1",
+  "targets": {
+    "alice@desktop": "8491eb346de7d6273e94800720126d0bef57dc4f817d6406aeccbef18405835263a119d4b743c48889b581544bc16e746daca2de22e1286240a60ba2e3949eca"
+  }
+}

@@ -1,3 +1,0 @@
-[global]
-# Prose wrapping is an editorial choice; commands and URLs must remain intact.
-disable = ["MD013"]

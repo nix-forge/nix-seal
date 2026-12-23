@@ -1,230 +1,102 @@
-self:
-args@{
+{
   config,
   lib,
-
+  pkgs,
   ...
 }:
 let
   cfg = config.nixSeal;
-  configName = args.configName or null;
-  nixSealDefaultConfiguration = args.nixSealDefaultConfiguration or null;
-  configurationSelector = if configName == null then null else "darwinConfigurations.${configName}";
-  isDefaultConfiguration =
-    configurationSelector != null && nixSealDefaultConfiguration == configurationSelector;
-  embeddedHomeManagerUsers =
-    if builtins.hasAttr "home-manager" config then
-      builtins.attrNames (config."home-manager".users or { })
-    else
-      [ ];
-  bootPhases = [
-    "users"
-    "activation"
-    "services"
-  ];
-  runtimeArguments =
-    command:
-    [
-      (lib.getExe cfg.package)
-      "__darwin-runtime"
-      command
-      "--root"
-      cfg.darwin.volatileRuntime.root
-      "--size"
-      cfg.darwin.volatileRuntime.size
-    ]
-    ++ lib.concatMap (user: [
-      "--user"
-      user
-    ]) embeddedHomeManagerUsers;
-  prepareArguments = runtimeArguments "prepare";
-  # launchd loads system jobs before the separately mounted Nix store is
-  # necessarily available. Keep the initial executable on the root volume;
-  # a failed spawn is not retried just because the store appears later.
-  bootArguments =
-    arguments:
-    [
-      "/bin/sh"
-      "-c"
-      ''/bin/wait4path "$1" && exec "$@"''
-      "nix-seal-boot"
-    ]
-    ++ arguments;
-  prepare = lib.escapeShellArgs prepareArguments;
-  activateArguments =
-    spec:
-    if cfg.darwin.volatileRuntime.enable then
-      runtimeArguments "activate"
-      ++ [
-        "--spec"
-        (toString spec)
-        "--identity"
-        cfg.identityFile
-      ]
-    else
-      [
-        (lib.getExe cfg.package)
-        "activate"
-        "--spec"
-        (toString spec)
-        "--identity"
-        cfg.identityFile
-      ];
-  activate = spec: lib.escapeShellArgs (activateArguments spec);
+  activate = lib.getExe' cfg.package "nix-seal-activate";
+  homeUsers = map (home: home.home.username) (
+    lib.filter (home: home.nixSeal.directory or null != null) (
+      lib.attrValues (config.home-manager.users or { })
+    )
+  );
+  # Shell lines that mount a RAM disk unless there is one.
+  ramDisk = path: ''
+    if [[ $(/sbin/mount) != *" on ${path} (tmpfs, "* ]]; then
+      mkdir -p -- ${path}
+      /sbin/mount_tmpfs -o nosuid,nodev,noexec -s 16m ${path}
+      chmod 0751 ${path}
+    fi
+  '';
+
+  # The same steps at boot and in a switch. At boot nothing is restarted,
+  # because the first delivery reports no change.
+  deliver = pkgs.callPackage ./apply.nix {
+    nix-seal = cfg.package;
+    document = cfg.documentFiles.system;
+    setup = ''
+      ${ramDisk cfg.root}
+      nix-seal-activate keygen ${lib.escapeShellArg cfg.identity} > /dev/null || true
+    '';
+    # Like try-restart: kickstart alone would also start a stopped job.
+    restart = ''[[ $(/bin/launchctl print "system/$unit" 2>&1) != *"state = running"* ]] || /bin/launchctl kickstart -k "system/$unit"'';
+  };
+
+  # Home Manager users get a RAM disk of their own, so that they can neither fill
+  # nor block the one of the system. For the same reason it has its own daemon,
+  # and the users do not wait for each other.
+  prepareHomes = lib.getExe (
+    pkgs.writeShellApplication {
+      name = "nix-seal-homes";
+      runtimeInputs = [ pkgs.coreutils ];
+      text = ''
+        ${ramDisk "${cfg.root}-home"}
+        ${lib.concatMapStrings (user: ''
+          install -d -m 0700 -o ${lib.escapeShellArg user} ${cfg.root}-home/${lib.escapeShellArg user} &
+        '') homeUsers}
+        wait
+      '';
+    }
+  );
+  daemon = command: {
+    # `command` waits for the Nix store to be mounted.
+    inherit command;
+    serviceConfig = {
+      RunAtLoad = true;
+      ProcessType = "Background";
+      StandardErrorPath = "/var/log/nix-seal.log";
+    };
+  };
 in
 {
   imports = [
-    ((import ./shared.nix) {
-      inherit self;
-      targetKind = "darwin";
-      runtimeDirectory = "/private/var/run/nix-seal/system";
-      serviceManager = "launchd-system";
-      serviceExecutable = "/bin/launchctl";
-      supportsServiceCredentials = false;
-      serviceCredentialConfig = _: { };
-      homeManagerRuntimeIdentity = false;
+    (import ./options.nix {
+      rootGroup = "wheel";
+      target =
+        if config.networking.hostName == null then null else lib.toLower config.networking.hostName;
+      identity = "/var/lib/nix-seal/target.key";
+      enrol = _: add: "On that machine, run: ${add} --local";
     })
   ];
-  options.nixSeal.darwin.volatileRuntime = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Use a root-managed tmpfs for nix-seal plaintext runtime generations.";
-    };
-    root = lib.mkOption {
-      type = lib.types.str;
-      default = "/private/var/run/nix-seal";
-      readOnly = true;
-      description = "Fixed shared Darwin tmpfs mount root in macOS's canonical /private/var namespace.";
-    };
-    size = lib.mkOption {
-      type = lib.types.strMatching "[1-9][0-9]*[mMgG]";
-      default = "256m";
-      description = "Bounded total capacity of the Darwin nix-seal tmpfs.";
-    };
-  };
+
   config = lib.mkMerge [
-    (lib.mkIf cfg.enable {
-      nixSeal.runtimeStorage = lib.mkDefault (
-        if cfg.darwin.volatileRuntime.enable then "volatile-tmpfs" else "persistent"
-      );
-      assertions = [
-        {
-          assertion = !(cfg.activationSpecs ? partitioning);
-          message = "nixSeal partitioning-phase secrets require installer provisioning and cannot run in nix-darwin activation";
-        }
-        {
-          assertion =
-            !(cfg.activationSpecs ? users)
-            || lib.all (secret: secret.owner == "root" && secret.group == "wheel") (
-              builtins.attrValues (lib.filterAttrs (_: secret: secret.phase == "users") cfg.secrets)
-            );
-          message = "nixSeal users-phase secrets must be owned by root:wheel until macOS accounts exist";
-        }
-        {
-          assertion =
-            !(cfg.activationSpecs ? users)
-            || lib.all (template: template.owner == "root" && template.group == "wheel") (
-              builtins.attrValues (lib.filterAttrs (_: template: template.phase == "users") cfg.templates)
-            );
-          message = "nixSeal users-phase templates must be owned by root:wheel until macOS accounts exist";
-        }
-      ];
-      # nix-darwin activation snippets have a fixed phase order and do not
-      # support NixOS-style `deps`. Prepare the mount before any activation,
-      # materialize normal system state in the main activation phase, and run
-      # service work after Home Manager has installed its user-level state.
-      system.activationScripts = {
-        preActivation.text = lib.mkAfter (lib.optionalString cfg.darwin.volatileRuntime.enable prepare);
-        extraActivation.text = lib.mkAfter (
-          lib.concatStringsSep "\n" (
-            lib.optional (cfg.activationSpecs ? users) (activate cfg.activationSpecs.users)
-            ++ lib.optional (cfg.activationSpecs ? activation) (activate cfg.activationSpecs.activation)
-          )
-        );
-        postActivation.text = lib.mkAfter (
-          lib.optionalString (cfg.activationSpecs ? services) (activate cfg.activationSpecs.services)
-        );
-      };
-      launchd.daemons =
-        lib.optionalAttrs cfg.darwin.volatileRuntime.enable {
-          nix-seal-runtime.serviceConfig = {
-            Label = "io.nix-seal.runtime";
-            ProgramArguments = bootArguments prepareArguments;
-            RunAtLoad = true;
-            ProcessType = "Background";
-          };
-        }
-        // lib.listToAttrs (
-          lib.concatMap (
-            phase:
-            lib.optional (builtins.hasAttr phase cfg.activationSpecs) {
-              name = "nix-seal-${phase}";
-              value.serviceConfig = {
-                Label = "io.nix-seal.${phase}";
-                ProgramArguments = bootArguments (activateArguments cfg.activationSpecs.${phase});
-                RunAtLoad = true;
-                ProcessType = "Background";
-              };
-            }
-          ) bootPhases
-        );
-      warnings =
-        lib.optional (!cfg.darwin.volatileRuntime.enable)
-          "macOS nix-seal plaintext runtime is persistent; enable nixSeal.darwin.volatileRuntime for tmpfs storage";
-    })
     {
-      nixSeal.deploymentTargets = lib.mkAfter (
-        lib.concatMap (
-          user: config.home-manager.users.${user}.nixSeal.deploymentTargets or [ ]
-        ) embeddedHomeManagerUsers
-      );
-      # Check every cache before preparing our runtime or entering the ordinary
-      # nix-darwin activation phases, including hosts with only home secrets.
-      system.activationScripts.preActivation.text = lib.mkIf (cfg.deploymentTargets != [ ]) (
-        lib.mkBefore (
-          let
-            check =
-              destination:
-              let
-                command = lib.escapeShellArgs (
-                  lib.optionals (destination.user != null) [
-                    "/usr/bin/sudo"
-                    "-H"
-                    "-u"
-                    destination.user
-                    "--"
-                  ]
-                  ++ [
-                    (lib.getExe cfg.package)
-                    "readiness"
-                  ]
-                  ++ lib.concatMap (spec: [
-                    "--spec"
-                    (toString spec)
-                  ]) destination.specs
-                  ++ [
-                    "--deployment"
-                    (toString cfg.deploymentFile)
-                  ]
-                  ++ lib.optionals (configurationSelector != null) [
-                    "--configuration"
-                    configurationSelector
-                  ]
-                  ++ lib.optionals isDefaultConfiguration [ "--default-configuration" ]
-                );
-              in
-              lib.optionalString (destination.specs != [ ]) (
-                (import ../lib/render-text.nix) ./scripts/darwin-check-target-readiness.sh { inherit command; }
-              );
-          in
-          (import ../lib/render-text.nix) ./scripts/darwin-check-deployment-readiness.sh {
-            lib_concatMapStringsSep_n_check_cfg_deploymentTargets =
-              lib.concatMapStringsSep "\n" check
-                cfg.deploymentTargets;
-          }
-        )
-      );
+      nixSeal = {
+        instance = "system";
+        # Not /var, a symbolic link that programs opening with O_NOFOLLOW reject.
+        root = "/private/var/run/nix-seal";
+      };
     }
+    (lib.mkIf (cfg.directory != null) {
+      environment.systemPackages = [ cfg.package ];
+
+      # nix-darwin has no pre-switch check; this is its first step.
+      system.activationScripts.preActivation.text = lib.mkBefore ''
+        ${activate} check ${cfg.documentFiles.system}
+      '';
+      # After accounts exist, before launchd jobs and Home Manager are updated.
+      system.activationScripts.users.text = lib.mkAfter ''
+        echo "delivering nix-seal secrets..." >&2
+        ${deliver}
+      '';
+
+      # The RAM disk is empty after a boot, when nix-darwin runs no activation.
+      launchd.daemons = {
+        nix-seal = daemon deliver;
+        nix-seal-home = lib.mkIf (homeUsers != [ ]) (daemon prepareHomes);
+      };
+    })
   ];
 }
