@@ -1,0 +1,56 @@
+---
+title: "Self-hosted apps"
+description: "Vaultwarden and Grafana, as the two patterns that fit most applications."
+---
+
+Applications take secrets in one of two ways: from a file of `NAME=value` lines, or from a file for
+each value. Here is one of each.
+
+## Vaultwarden
+
+Vaultwarden reads one file with all of its passwords. A template writes that file on the server, with
+the real values in place of the placeholders:
+
+<include lang="nix" meta='title="vaultwarden.nix"'>
+  ../../../../examples/vaultwarden.nix
+</include>
+
+Create an app password with your mail provider, then fill in and rebuild:
+
+```console
+$ nix-seal fill server
+$ sudo nixos-rebuild switch --flake .#server
+$ nix-seal show vaultwarden-admin       # on your own computer
+```
+
+The last value opens `https://vault.example.com/admin`, where you invite yourself.
+
+This certificate needs a server that the Internet can reach. For one that only your own network can
+reach, copy `security.acme` from the [home server](./home-server.mdx) and set `acmeRoot = null`.
+
+The same pattern fits every module with an option such as `environmentFile`, `secretsFile` or
+`adminCredentialsFile`: Immich, Miniflux, Linkwarden, HedgeDoc and many more.
+
+## Grafana
+
+A new Grafana lets everybody in as `admin` with the password `admin`. This gives it a real password,
+and a key that protects the credentials of your data sources:
+
+<include lang="nix" meta='title="grafana.nix"'>
+  ../../../../examples/grafana.nix
+</include>
+
+There is nothing to type:
+
+```console
+$ nix-seal fill server
+Generated: grafana-admin, grafana-key
+```
+
+Then open Grafana and log in as `admin` with the value of `nix-seal show grafana-admin`.
+
+<Callout title="Does your Grafana already run?">
+  Grafana reads the password only when it creates its database, so change it once in your profile. Keep
+  the key that you have: store it with `nix-seal set grafana-key --to server`. With a new key, Grafana
+  cannot read the passwords of your data sources.
+</Callout>

@@ -69,6 +69,69 @@ in
       '';
 
   modules = import ./modules.nix { inherit pkgs; };
+
+  # The documentation shows these files, so they must fit the NixOS of today. home.nix is not
+  # here, because Home Manager is not an input of this flake.
+  examples =
+    let
+      system =
+        file:
+        (pkgs.nixos {
+          imports = [
+            ../modules/nixos.nix
+            (../../examples + "/${file}")
+          ];
+          boot.loader.grub.enable = false;
+          fileSystems."/" = {
+            device = "none";
+            fsType = "tmpfs";
+          };
+          system.stateVersion = lib.trivial.release;
+          users.users.alice.isNormalUser = true;
+        }).config;
+      evaluate =
+        file: _:
+        let
+          config = system file;
+        in
+        lib.throwIf (config.warnings != [ ]) "${file}: ${toString config.warnings}"
+          # Without its context, or the check would build the whole system.
+          (builtins.unsafeDiscardStringContext config.system.build.toplevel.drvPath);
+    in
+    pkgs.writeText "nix-seal-examples" (
+      lib.concatLines (
+        lib.mapAttrsToList evaluate (
+          lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
+            removeAttrs (builtins.readDir ../../examples) [ "home.nix" ]
+          )
+        )
+      )
+    );
+
+  # Links between files of the repository, as GitHub shows them. The build of the
+  # documentation site checks its own pages.
+  links =
+    pkgs.runCommand "nix-seal-links"
+      {
+        nativeBuildInputs = [ pkgs.lychee ];
+        # lychee does not start without certificates, although it stays offline here.
+        SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+        src = lib.fileset.toSource {
+          root = ../..;
+          fileset = lib.fileset.unions [
+            (lib.fileset.fileFilter (file: file.hasExt "md" || file.hasExt "svg" || file.hasExt "gif") ../..)
+            ../../LICENSE-APACHE
+            ../../LICENSE-MIT
+            ../../examples
+          ];
+        };
+      }
+      ''
+        cd $src
+        lychee --offline --include-fragments --no-progress \
+          README.md CONTRIBUTING.md SECURITY.md CHANGELOG.md docs
+        touch $out
+      '';
 }
 # Not on ARM, where hosted CI machines have no KVM.
 // lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") (

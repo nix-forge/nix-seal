@@ -1,0 +1,229 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+/* Cold water, hot wax. Red is the wax: the seal, and the one thing to press. */
+/* Everything else is sea, ice and ink. */
+@theme {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-display:
+    "Gabarito Variable", "Figtree Variable", system-ui, sans-serif;
+
+  --color-sea: #0b3a5b;
+  --color-sea-deep: #072a44;
+  --color-foam: #b9dcec;
+  --color-ice: #f2f9fc;
+  --color-ink: #0a2236;
+  --color-wax: #cf3626;
+
+  --color-fd-background: #fff;
+  --color-fd-foreground: #0a2236;
+  --color-fd-muted: #eef6fa;
+  --color-fd-muted-foreground: #48657a;
+  --color-fd-popover: #fff;
+  --color-fd-popover-foreground: #0a2236;
+  --color-fd-card: #f3f9fc;
+  --color-fd-card-foreground: #0a2236;
+  --color-fd-border: #d3e4ed;
+  --color-fd-primary: #14618e;
+  --color-fd-primary-foreground: #fff;
+  --color-fd-secondary: #e8f2f8;
+  --color-fd-secondary-foreground: #0a2236;
+  --color-fd-accent: #e0eef6;
+  --color-fd-accent-foreground: #0a2236;
+  --color-fd-ring: #14618e;
+}
+
+.dark {
+  --color-sea: #0b3550;
+  --color-sea-deep: #06182a;
+
+  --color-fd-background: #081826;
+  --color-fd-foreground: #e6f1f7;
+  --color-fd-muted: #0f2536;
+  --color-fd-muted-foreground: #9dbccd;
+  --color-fd-popover: #0d2232;
+  --color-fd-popover-foreground: #e6f1f7;
+  --color-fd-card: #0d2232;
+  --color-fd-card-foreground: #e6f1f7;
+  --color-fd-border: #1e3d53;
+  --color-fd-primary: #79c4e8;
+  --color-fd-primary-foreground: #06182a;
+  --color-fd-secondary: #12293b;
+  --color-fd-secondary-foreground: #e6f1f7;
+  --color-fd-accent: #17344a;
+  --color-fd-accent-foreground: #e6f1f7;
+  --color-fd-ring: #79c4e8;
+}
+
+/* The preset paints a gradient behind dark pages. */
+.dark body {
+  background-image: none;
+}
+
+@utility display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+@utility link {
+  color: var(--color-fd-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* On the sea, in both themes. */
+@utility button {
+  display: inline-flex;
+  align-items: center;
+  border: 2px solid color-mix(in oklab, var(--color-foam) 45%, transparent);
+  border-radius: 999px;
+  padding: 0.625rem 1.375rem;
+  color: #fff;
+  font-weight: 600;
+  transition: background-color 150ms;
+
+  &:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+
+  &:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+  }
+}
+
+@utility button-wax {
+  border-color: transparent;
+  background: var(--color-wax);
+
+  &:hover {
+    background: #b52c1e;
+  }
+}
+
+/* Code must read as it is typed: no ligature may turn != into another sign. */
+code,
+kbd,
+pre {
+  font-variant-ligatures: none;
+}
+
+.prose :is(h2, h3, h4),
+#nd-page > h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.prose :is(h2, h3, h4) code,
+#nd-toc code {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+/* Long option names wrap instead of making a phone scroll sideways. */
+.prose :is(p, li, h2, h3, h4) {
+  overflow-wrap: anywhere;
+}
+
+.prose th {
+  background: var(--color-fd-muted);
+  color: var(--color-fd-foreground);
+}
+
+/* Without a figure in it, the sea keeps the colour of the shut letter. */
+.bg-sea {
+  transition: background-color 0.35s;
+
+  &:has([data-seal="open"]) {
+    --color-sea: #12608f;
+    --color-sea-deep: #0a4369;
+    --color-foam: #d3ebf6;
+  }
+}
+
+.seal-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  & figcaption {
+    margin: 0.75rem 0 1.25rem;
+    color: var(--color-foam);
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  & svg {
+    display: block;
+    width: 100%;
+    max-width: 34rem;
+  }
+}
+
+.seal-switch {
+  display: flex;
+  border-radius: 999px;
+  background: var(--color-sea-deep);
+  padding: 4px;
+  transition: background-color 0.35s;
+
+  & button {
+    cursor: pointer;
+    border-radius: 999px;
+    padding: 0.5rem 1.25rem;
+    color: var(--color-foam);
+    font-weight: 600;
+  }
+
+  & button[aria-pressed="true"] {
+    background: var(--color-ice);
+    color: var(--color-ink);
+  }
+
+  & button:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 1px;
+  }
+}
+
+.terminal {
+  overflow-x: auto;
+  border-radius: 12px;
+  background: var(--color-ink);
+  padding: 1.125rem 1.25rem;
+  color: #a9c6d6;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  white-space: pre;
+
+  & b {
+    color: #fff;
+    font-weight: 600;
+  }
+
+  & em {
+    color: #ff9c86;
+    font-style: normal;
+  }
+}
+
+.dark .terminal {
+  border: 1px solid var(--color-fd-border);
+  background: #05111c;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0 !important;
+  --removed-body-scroll-bar-size: 0 !important;
+}

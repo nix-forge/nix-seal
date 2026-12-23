@@ -1,0 +1,47 @@
+---
+title: "Development"
+description: "Private flake inputs, and a program of your own that needs a token."
+---
+
+## Private flake inputs
+
+To fetch a private GitHub repository, Nix needs a token. If you write it into `nix.conf` through your
+configuration, every user can read it in the Nix store. This keeps it out:
+
+<include lang="nix" meta='title="private-flakes.nix"'>
+  ../../../../examples/private-flakes.nix
+</include>
+
+Create the token on GitHub under **Settings → Developer settings → Fine-grained tokens**, with read
+access to **Contents** of the repositories you need. Then:
+
+```console
+$ nix-seal fill laptop
+$ sudo nixos-rebuild switch --flake .#laptop
+$ nix flake metadata github:you/private-repository
+```
+
+`!include` does not fail if the file is missing, so Nix keeps working before the first rebuild.
+
+## A program of your own
+
+A Discord bot is a good example, because its token is all that someone needs to take it over:
+
+<include lang="nix" meta='title="your-own-service.nix"'>
+  ../../../../examples/your-own-service.nix
+</include>
+
+Three things make this safe, and they work for every program:
+
+- **`LoadCredential`** lets systemd read the file as root and hand the bot a private copy. The bot
+  runs without a fixed user, and no other service sees the token.
+- **The program reads a file.** Environment variables are inherited by child processes, and end up in
+  crash reports.
+- **`restartUnits`** restarts the bot when you change the token, and only then.
+
+If the token leaks, reset it at Discord and store the new one:
+
+```console
+$ nix-seal set discord-token
+$ sudo nixos-rebuild switch --flake .#server
+```

@@ -5,3 +5,18 @@ mutants.out*/
 fuzz/target/
 fuzz/corpus/
 fuzz/artifacts/
+
+# The documentation site. The pages listed last are made by site/scripts/generate-content.ts.
+site/node_modules/
+.next/
+site/out/
+site/data
+site/next-env.d.ts
+site/tsconfig.tsbuildinfo
+site/public/
+site/content/docs/reference/options.md
+site/content/docs/reference/commands.md
+site/content/docs/concepts/design.md
+site/content/docs/concepts/security.md
+site/content/docs/project/contributing.md
+site/content/docs/project/changelog.md

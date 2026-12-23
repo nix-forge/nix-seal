@@ -1,4 +1,7 @@
-# Comparison
+---
+title: "Comparison"
+description: "nix-seal next to agenix, sops-nix and agenix-rekey, and when to choose them."
+---
 
 As of December 2026, from each project's documentation. Corrections are welcome.
 

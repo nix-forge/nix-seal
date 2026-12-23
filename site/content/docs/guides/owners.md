@@ -1,6 +1,10 @@
-# Several owners and forks
+---
+title: "Several owners and forks"
+description: "Share a repository without sharing secrets."
+---
 
-Each owner has a directory with separate keys, a separate signature and a separate recovery code:
+People often share a configuration, as a fork or in one repository. Their passwords stay apart, because
+each person has a directory with separate keys, a separate signature and a separate recovery code:
 
 ```text
 secrets/alice/    for Alice's machines and homes
@@ -12,11 +16,11 @@ Sam can neither read `secrets/alice` nor change it in a way that Alice's machine
 ## Use somebody's configuration
 
 1. Fork the repository and run `nix-seal init`. It creates `secrets/<you>` and leaves the
-   other directory alone.
+    other directory alone.
 2. Add your own hosts, with your `nixSeal.directory` and `nixSeal.trustedSigners`.
 3. Enrol each host with `nix-seal target add HOST --local`, or `--ssh root@HOST`.
 4. Run `nix-seal fill HOST`. Shared modules only name their secrets, so you are asked for your
-   own values.
+    own values.
 
 Commands use the directory that your key belongs to. You can keep pulling from the original:
 its owner never touches your directory, so there are no conflicts in it.
@@ -27,7 +31,7 @@ Name the secret in the shared module, and leave `directory` and `trustedSigners`
 
 ```nix
 # modules/wifi.nix, used by everybody
-nixSeal.secrets.wifi.description = "Password of the home network";
+nixSeal.secrets.wifi-password.description = "On the back of your router";
 ```
 
 A fork copies more than secrets. Keep SSH keys, `trusted-users` and other personal

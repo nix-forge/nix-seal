@@ -1,0 +1,66 @@
+---
+title: "Introduction"
+description: "Keep the passwords, tokens and keys of your Nix configuration in Git, readable only on your machines."
+---
+
+A Nix configuration describes a whole machine, except for its passwords. Write those into it, and
+everyone who sees the repository can read them. So can every user of the machine, because Nix copies
+the configuration to a public place, the Nix store.
+
+nix-seal encrypts them. You keep the encrypted files in Git beside your configuration, and each
+machine opens the ones that you gave to it.
+
+<div className="not-prose overflow-hidden rounded-2xl bg-sea px-5 pt-6">
+  <div className="mx-auto max-w-sm">
+    <SealDemo />
+  </div>
+</div>
+
+## How it works
+
+1. **You say what you need**, in your configuration: `nixSeal.secrets.backup-password.generate = true;`.
+2. **`nix-seal fill` gets the values.** It makes up passwords, asks you for the rest, and
+    encrypts each one for the machine that needs it.
+3. **You rebuild as usual.** The machine decrypts its secrets into memory and hands each one, as a
+    file, to the service that needs it.
+
+If you forget a value, the rebuild stops and names the command to run. If someone else changes a
+file, the machine sees that you did not sign it and keeps what it has.
+
+## The words you will meet
+
+| Word | What it is |
+| --- | --- |
+| **Secret** | One value, such as a password or a key file, in one encrypted file |
+| **Target** | Who may read secrets: a machine, or a Home Manager user on one. Each has a key that never leaves it |
+| **Admin key** | Your own key. It stays on your computer, opens all of your secrets and signs every change |
+| **Recovery code** | Shown once, for you to write down. With it and the repository, you can restore everything |
+| **Owner** | A person. Everybody who shares a repository has their own directory in `secrets/` |
+
+<Callout type="warn" title="New, and not audited">
+  nix-seal has not been independently audited. Keep a second copy of anything you cannot replace. If
+  you need a tool with years of use, take [agenix or sops-nix](./concepts/comparison.md).
+</Callout>
+
+## Where to go
+
+<Cards>
+  <Card title="Quick start" href="/docs/quick-start">
+    From nothing to a machine that joins your network and backs itself up.
+  </Card>
+  <Card title="Home server" href="/docs/recipes/home-server">
+    A complete example, with a web app, HTTPS and backups.
+  </Card>
+  <Card title="Use secrets" href="/docs/guides/use-secrets">
+    How to give a secret to any service or program.
+  </Card>
+  <Card title="Move from agenix or sops-nix" href="/docs/guides/migrate">
+    One secret at a time, with both side by side.
+  </Card>
+  <Card title="When something goes wrong" href="/docs/guides/recovery">
+    A lost key, a stolen laptop or a conflict in Git.
+  </Card>
+  <Card title="Security" href="/docs/concepts/security">
+    What is protected, what is not, and what you are trusting.
+  </Card>
+</Cards>

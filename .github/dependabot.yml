@@ -6,6 +6,12 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       cargo: { patterns: ["*"] }
+  - package-ecosystem: bun
+    directory: "/site"
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      site: { patterns: ["*"] }
   - package-ecosystem: github-actions
     directory: "/"
     schedule: { interval: weekly }

@@ -23,10 +23,23 @@ change that document first.
 | --- | --- |
 | before a commit | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked`, `cargo nextest run --workspace --locked` |
 | before a pull request | `nix flake check -L` |
-| after changing the documentation | `nix build .#site`, which also checks the links |
+| after changing the documentation | the site build below, which also checks the links |
 | weekly, in CI | advisories, fuzzing, mutation tests, reproducible build |
 
 Mutation tests run changed code. Run them only where a stray delete does no harm, as CI does.
+
+## Documentation
+
+User documentation is in `site/content/docs` and is published at
+<https://nix-forge.github.io/nix-seal/>. The options, commands, security, design, contributing and
+changelog pages are generated, so change their sources instead. The recipes show the files in
+`examples`, and a check evaluates each of them against NixOS.
+
+```console
+$ nix build .#docs-data -o site/data    # options and command help
+$ cd site && bun install --frozen-lockfile
+$ bun run dev                           # or: bun run build && bun run preview
+```
 
 ## Rules that the checks enforce
 

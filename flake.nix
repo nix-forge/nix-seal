@@ -19,7 +19,7 @@
         system: pkgs: {
           default = pkgs.callPackage ./nix/package.nix { };
           nix-seal = self.packages.${system}.default;
-          site = import ./nix/site.nix {
+          docs-data = import ./nix/docs-data.nix {
             inherit pkgs;
             package = self.packages.${system}.default;
           };
@@ -37,7 +37,7 @@
           package = self.packages.${system}.default;
         }
         // {
-          inherit (self.packages.${system}) site;
+          inherit (self.packages.${system}) docs-data;
         }
       );
 
