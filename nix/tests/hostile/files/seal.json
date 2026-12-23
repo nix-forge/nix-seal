@@ -1,0 +1,31 @@
+{
+  "admins": {
+    "laptop": {
+      "encryption": "684df9bbc7de48f9df3e675dfc5229bdc1f878e2174c41e50689be1e208303e4f1713882cee73062c153cb5b1d595bef30b51528e8bc06005f59b19390639c4a",
+      "signing": "e77a4e1f8befc250241d4a825d15154240a429a4db1bb2f667a2a81ba895704bfff868534e27b42fe12e105ab3fb1f4d15b5086d17ae81c7f98311ec52c462ed"
+    }
+  },
+  "secrets": {
+    "directory": {
+      "sha512": "07caec2854c062ed4f3e0982578a289b743251ee28332d0b7e74e0b2df6b0b3bc2f66cbc639a9514d54b6c8df89235022fc64489402d4b8a0c227d4dac1ba795",
+      "targets": [
+        "desktop"
+      ]
+    },
+    "file": {
+      "sha512": "07caec2854c062ed4f3e0982578a289b743251ee28332d0b7e74e0b2df6b0b3bc2f66cbc639a9514d54b6c8df89235022fc64489402d4b8a0c227d4dac1ba795",
+      "targets": [
+        "desktop"
+      ]
+    },
+    "mail/smtp": {
+      "sha512": "07caec2854c062ed4f3e0982578a289b743251ee28332d0b7e74e0b2df6b0b3bc2f66cbc639a9514d54b6c8df89235022fc64489402d4b8a0c227d4dac1ba795",
+      "targets": [
+        "desktop"
+      ]
+    }
+  },
+  "targets": {
+    "desktop": "8166dfcd0425297e3f9b38487b3e7730055fe34f31b52500c571040908369327c36e15ca8c124c9ea257fb8fd9699752bd784e7ebf0750b1b5eb1daad8ca0d9a"
+  }
+}

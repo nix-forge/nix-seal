@@ -1,25 +1,42 @@
 name: Bug report
-description: Report a non-security defect
+description: Something does not work as documented
+labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: "For vulnerabilities, stop and follow SECURITY.md instead. Never attach secrets or identities."
+      value: |
+        Never include a real secret, private key or recovery code.
+        Report vulnerabilities [privately](https://github.com/nix-forge/nix-seal/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the command and its full output.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: The smallest configuration or list of commands that shows it.
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
       label: Version
+      description: Output of `nix-seal --version`, or the commit in your `flake.lock`.
     validations:
       required: true
-  - type: textarea
-    id: behavior
+  - type: dropdown
+    id: platform
     attributes:
-      label: Observed and expected behavior
-    validations:
-      required: true
-  - type: textarea
-    id: reproduction
-    attributes:
-      label: Redacted reproduction
-      description: Use synthetic ciphertext and canary values only.
+      label: Where
+      multiple: true
+      options:
+        - NixOS
+        - nix-darwin
+        - Home Manager
+        - Command line only
     validations:
       required: true

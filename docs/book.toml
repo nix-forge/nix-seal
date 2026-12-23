@@ -1,0 +1,10 @@
+[book]
+title = "nix-seal"
+description = "Post-quantum secrets for NixOS, nix-darwin and Home Manager"
+language = "en"
+src = "."
+
+[output.html]
+site-url = "/nix-seal/"
+git-repository-url = "https://github.com/nix-forge/nix-seal"
+edit-url-template = "https://github.com/nix-forge/nix-seal/edit/main/docs/{path}"

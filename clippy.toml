@@ -1,2 +1,67 @@
-# Keep Clippy's suggestions compatible with the supported compiler floor.
-msrv = "1.93.0"
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+too-many-lines-threshold = 60
+too-many-arguments-threshold = 5
+max-fn-params-bools = 1
+max-struct-bools = 1
+excessive-nesting-threshold = 4
+avoid-breaking-exported-api = false
+warn-on-all-wildcard-imports = true
+
+disallowed-methods = [
+  { path = "seal_core::Secret::expose", reason = "Plaintext leaves its wrapper only in reviewed modules." },
+  { path = "std::fs::read", reason = "Use seal_fs::read_bounded." },
+  { path = "std::fs::read_to_string", reason = "Use seal_fs::read_bounded." },
+  { path = "std::fs::write", reason = "Use seal_fs::write_private." },
+  { path = "std::fs::copy", reason = "Use seal_fs." },
+  { path = "std::fs::rename", reason = "Use seal_fs." },
+  { path = "std::fs::remove_file", reason = "Use seal_fs." },
+  { path = "std::fs::remove_dir_all", reason = "Use seal_fs." },
+  { path = "std::fs::create_dir_all", reason = "Use seal_fs." },
+  { path = "std::fs::metadata", reason = "Follows symlinks; use fstat on an open descriptor." },
+  { path = "std::fs::canonicalize", reason = "Check-then-use; open with O_NOFOLLOW instead." },
+  { path = "std::fs::set_permissions", reason = "Create with the final mode instead." },
+  { path = "std::fs::File::open", reason = "Use seal_fs." },
+  { path = "std::fs::File::create", reason = "Use seal_fs." },
+  { path = "std::fs::OpenOptions::new", reason = "Use seal_fs." },
+  { path = "std::path::Path::exists", reason = "Hides errors and races; act and handle the error." },
+  { path = "std::path::Path::is_file", reason = "Hides errors and races; act and handle the error." },
+  { path = "std::path::Path::is_dir", reason = "Hides errors and races; act and handle the error." },
+  { path = "std::env::var", reason = "Configuration enters through cli." },
+  { path = "std::env::var_os", reason = "Configuration enters through cli." },
+  { path = "std::env::vars", reason = "Configuration enters through cli." },
+  { path = "std::env::vars_os", reason = "Configuration enters through cli." },
+  { path = "std::env::temp_dir", reason = "World-writable; use the runtime directory." },
+  { path = "std::env::current_dir", reason = "Take paths as arguments." },
+  { path = "std::process::exit", reason = "Skips destructors; return ExitCode from main." },
+  { path = "std::process::abort", reason = "Skips destructors; return an error." },
+  { path = "std::process::Command::new", reason = "Processes are started only in process." },
+  { path = "std::io::Read::read_to_end", reason = "Unbounded; use seal_fs::read_bounded." },
+  { path = "std::io::Read::read_to_string", reason = "Unbounded; use seal_fs::read_bounded." },
+  { path = "std::io::stdin", reason = "Use cli." },
+  { path = "std::io::stdout", reason = "Use cli." },
+  { path = "std::thread::spawn", reason = "Single-threaded by design." },
+  { path = "std::time::SystemTime::now", reason = "Pass time in, so output is reproducible." },
+  { path = "std::boxed::Box::leak", reason = "Leaked memory is never wiped." },
+  { path = "std::vec::Vec::leak", reason = "Leaked memory is never wiped." },
+  { path = "std::string::String::leak", reason = "Leaked memory is never wiped." },
+  { path = "std::mem::ManuallyDrop::new", reason = "Skips the wipe on drop." },
+  { path = "std::string::String::from_utf8_lossy", reason = "Silently changes data; reject invalid input." },
+  { path = "std::result::Result::unwrap_or_default", reason = "Turns an error into an empty value." },
+  { path = "aws_lc_rs::rand::fill", reason = "One entropy entry point: seal_core::random." },
+]
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "Iteration order is random; use BTreeMap." },
+  { path = "std::collections::HashSet", reason = "Iteration order is random; use BTreeSet." },
+  { path = "std::net::TcpStream", reason = "This program has no network access." },
+  { path = "std::net::TcpListener", reason = "This program has no network access." },
+  { path = "std::net::UdpSocket", reason = "This program has no network access." },
+]
+disallowed-macros = [
+  { path = "std::include_bytes", reason = "Embeds files in the binary; vectors belong in tests." },
+  { path = "std::include_str", reason = "Embeds files in the binary." },
+  { path = "std::env", reason = "Leaks build environment into the binary." },
+  { path = "std::option_env", reason = "Makes the build depend on its environment." },
+]

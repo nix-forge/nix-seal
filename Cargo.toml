@@ -1,109 +1,98 @@
 [workspace]
-resolver = "2"
-exclude = ["vendor/age", "legacy"]
-members = [
-  "crates/nix-seal-authoring",
-  "crates/nix-seal-cache",
-  "crates/nix-seal-cli",
-  "crates/nix-seal-core",
-  "crates/nix-seal-crypto",
-  "crates/nix-seal-manifest",
-  "crates/nix-seal-policy",
-  "crates/nix-seal-rekey",
-  "crates/nix-seal-runtime",
-]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 edition = "2024"
-rust-version = "1.93"
+rust-version = "1.99"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/nix-forge/nix-seal"
+publish = false
 
 [workspace.dependencies]
-age = { version = "=0.12.1", default-features = false, features = [
-  "armor",
-  "plugin",
-  "ssh",
-] }
-argon2 = { version = "=0.6.0", default-features = false, features = [
-  "alloc",
-  "password-hash",
-] }
-anyhow = "1.0.98"
-base16ct = "1.0.0"
-base64 = { version = "=0.23.1", default-features = false, features = ["std"] }
-bech32 = "=0.12.0"
-blake3 = "1.8.2"
-clap = { version = "4.5.40", features = ["derive"] }
-clap_complete = "4.5.54"
-clap_complete_nushell = "4.6.1"
-fs2 = "0.4.3"
-ed25519-dalek = { version = "=3.0.0", default-features = false, features = [
-  "fast",
-  "zeroize",
-] }
-getrandom = "=0.4.3"
-jiff = { version = "=0.2.39", default-features = false, features = ["std"] }
-nix-seal-authoring = { path = "crates/nix-seal-authoring", version = "=0.1.0-alpha.1" }
-nix-seal-cache = { path = "crates/nix-seal-cache", version = "=0.1.0-alpha.1" }
-nix-seal-core = { path = "crates/nix-seal-core", version = "=0.1.0-alpha.1" }
-nix-seal-crypto = { path = "crates/nix-seal-crypto", version = "=0.1.0-alpha.1" }
-nix-seal-manifest = { path = "crates/nix-seal-manifest", version = "=0.1.0-alpha.1" }
-nix-seal-policy = { path = "crates/nix-seal-policy", version = "=0.1.0-alpha.1" }
-nix-seal-rekey = { path = "crates/nix-seal-rekey", version = "=0.1.0-alpha.1" }
-nix-seal-runtime = { path = "crates/nix-seal-runtime", version = "=0.1.0-alpha.1" }
-rustix = { version = "=1.1.6", features = [
-  "fs",
-  "process",
-  "termios",
-  "thread",
-] }
-schemars = "1.0.4"
-secrecy = "0.10.3"
-serde = { version = "1.0.219", features = ["derive"] }
-serde_json = "1.0.140"
-serde_jcs = "0.2.0"
-sha2 = "=0.11.0"
-ssh-key = { version = "=0.6.7", default-features = false, features = [
-  "alloc",
-  "ed25519",
-] }
-tempfile = "3.20.0"
-thiserror = "2.0.12"
-toml = "1.1.4"
-yaml_serde = "=0.10.7"
-uzers = { version = "=0.12.2", default-features = false }
-zeroize = "=1.9.1"
-x25519-dalek = { version = "=3.0.0", default-features = false, features = [
-  "static_secrets",
-  "zeroize",
-] }
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc"] }
+lexopt = "0.3.2"
+nix = { version = "0.32", default-features = false, features = ["user"] }
+rustix = { version = "1.1", features = ["fs", "process"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+zeroize = "1.9"
+seal-core = { path = "crates/seal-core" }
+seal-fs = { path = "crates/seal-fs" }
 
 [workspace.lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 unsafe_code = "forbid"
+unknown_lints = "deny"
+unused_must_use = "deny"
+unfulfilled_lint_expectations = "deny"
+non_ascii_idents = "deny"
+let_underscore_drop = "warn"
 missing_docs = "warn"
+unreachable_pub = "warn"
+unnameable_types = "warn"
+dead_code_pub_in_binary = "warn"
+unused_qualifications = "warn"
+unused_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+future_incompatible = { level = "warn", priority = -1 }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
-missing_errors_doc = "allow"
-module_name_repetitions = "allow"
+must_use_candidate = "allow"
 unwrap_used = "deny"
 expect_used = "deny"
+unwrap_in_result = "deny"
 panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+arithmetic_side_effects = "deny"
+exit = "deny"
+as_conversions = "deny"
+float_arithmetic = "deny"
+host_endian_bytes = "deny"
+precedence_bits = "deny"
+wildcard_enum_match_arm = "deny"
+rest_pat_in_fully_bound_structs = "deny"
+iter_over_hash_type = "deny"
+let_underscore_must_use = "deny"
+unused_result_ok = "deny"
+map_err_ignore = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+disallowed_macros = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+use_debug = "deny"
+mem_forget = "deny"
+verbose_file_reads = "deny"
+filetype_is_file = "deny"
+create_dir = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+cfg_not_test = "deny"
+tests_outside_test_module = "deny"
+
+[workspace.lints.rustdoc]
+all = { level = "warn", priority = -1 }
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+missing_crate_level_docs = "deny"
+unescaped_backticks = "warn"
 
 [profile.release]
-lto = "thin"
+lto = "fat"
 codegen-units = 1
-strip = "symbols"
 overflow-checks = true
 panic = "abort"
+strip = "symbols"
 
-# Temporary reviewed recipient-surface patch and upstream parser replacement.
-# Remove after compatible upstream releases pass the documented security gates.
-# Keep the independent fuzz workspace's override in sync.
-[patch.crates-io]
-age = { path = "vendor/age" }
-i18n-config = { git = "https://github.com/kellpossible/cargo-i18n", rev = "2ce7b1dfe9a8cc224288bf50cbc2a67a6de863c4" }
+[profile.dev]
+debug = "line-tables-only"

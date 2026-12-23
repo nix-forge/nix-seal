@@ -1,0 +1,36 @@
+name: Weekly
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: weekly
+  cancel-in-progress: true
+jobs:
+  deep:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: advisories, run: "cargo deny --locked check" }
+          # Mutants may delete files, so this runs only on a disposable machine.
+          - { name: mutants, run: "cargo mutants" }
+          - { name: fuzz envelope, run: "scripts/fuzz.sh envelope 900" }
+          - { name: fuzz manifest, run: "scripts/fuzz.sh manifest 900" }
+          - { name: fuzz pem, run: "scripts/fuzz.sh pem 900" }
+          - { name: fuzz template, run: "scripts/fuzz.sh template 900" }
+          - { name: reproducible, run: "nix build && nix build --rebuild" }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nix-forge/ci/actions/setup-nix@4ab5625bc19dccae2adc7e1dcfb0c5d3661892f4 # v2.14.0
+      - run: nix develop -c bash -euc "$COMMAND"
+        env:
+          COMMAND: ${{ matrix.run }}

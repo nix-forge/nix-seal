@@ -1,115 +1,52 @@
 # Contributing
 
-Discuss substantial design changes before implementation and add an ADR for any
-change to cryptography, signatures, manifests, cache/store trust, activation,
-plugins, or migration. Changes must include relevant library or Rust tests, user-facing documentation,
-and threat-model updates when trust boundaries move.
+Thank you for helping. Bug reports, questions and small pull requests are all welcome. For a
+larger change, open an issue first, so that no work is wasted.
 
-All commits require Developer Certificate of Origin sign-off:
+Report vulnerabilities [privately](SECURITY.md#reporting-a-vulnerability), and never post a real
+secret or key.
+
+## Set up
 
 ```console
-git commit -s
+$ git clone https://github.com/nix-forge/nix-seal && cd nix-seal
+$ nix develop        # every tool that you need
+$ cargo nextest run --workspace --locked
 ```
 
-## Testing and security gates
+[docs/design.md](docs/design.md) explains how everything works. If a change alters behaviour,
+change that document first.
 
-Run the focused test for the behavior you changed, then the complete checks
-listed below before requesting review. CI runs these checks on pull requests
-and merge groups, and protected `main` requires the resulting statuses to
-pass.
+## Checks
 
-Nix behavior tests cover functions in `nix/lib/` only, through nix-unit cases in
-`nix/lib/tests/`. Rust unit, integration, fuzz, Miri and sanitizer tests remain
-supported. Other automation is static formatting, lint, syntax, type, schema,
-documentation and security analysis. Do not add module/VM fixtures, generated
-activation regression tests or Python behavioral suites. Keep module setting
-assertions and production runtime/input validation.
+| When | Run |
+| --- | --- |
+| before a commit | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked`, `cargo nextest run --workspace --locked` |
+| before a pull request | `nix flake check -L` |
+| after changing the documentation | `nix build .#site`, which also checks the links |
+| weekly, in CI | advisories, fuzzing, mutation tests, reproducible build |
 
-Run `nix build .#checks.x86_64-linux.lib-tests` for the Nix library suite (replace
-the system for another native platform), or `nix-unit --flake '.#libTests'` in the
-development shell. Library tests do not establish boot or service integration.
-Dependency and security findings follow the
-[dependency-management policy](docs/dependency-management.md).
+Mutation tests run changed code. Run them only where a stray delete does no harm, as CI does.
 
-Run `cargo fmt --all -- --check`,
-`cargo check --workspace --all-targets --all-features --locked`,
-`cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`,
-`cargo test --workspace --all-targets --all-features --locked`,
-`cargo deny --locked check`, `cargo vet --locked`, and `nix flake check`. Never
-put real secrets, private identities, prompt answers, or plaintext test fixtures
-in commits or CI.
+## Rules that the checks enforce
 
-The opt-in `legacy/` workspace has a separate lockfile and policy. Also run
-`cargo fmt --manifest-path legacy/Cargo.toml --all -- --check`,
-`cargo clippy --manifest-path legacy/Cargo.toml --all-targets --locked -- -D warnings`,
-`cargo deny --manifest-path legacy/Cargo.toml --config legacy/deny.toml --locked check`, and
-`cargo vet --manifest-path legacy/Cargo.toml --store-path supply-chain --locked`.
-The `nix-seal-legacy` Nix check runs its migration regressions against a separately
-built normal executable. See [the compatibility build](legacy/README.md).
+- No `unsafe`, `unwrap`, indexing or unchecked arithmetic outside tests.
+- Files, processes, the environment and plaintext are used only in the files listed in
+  `crates/nix-seal/tests/policy.rs`. Adding one is a security decision.
+- A new crate fails `cargo deny` until it is added to `deny.toml`.
+- Formats are read strictly: parse, encode again, compare bytes.
+- The size limits in `policy.rs` keep the project small enough to audit.
 
-Security-critical code requires a documented maintainer review; seek an
-independent CODEOWNER review when another qualified owner is available.
-Dependencies are reviewed one at a time; lockfile updates must explain security
-and compatibility impact.
-`supply-chain/config.toml` is the committed cargo-vet policy. Its exemptions are
-a recorded bootstrap baseline, not an audit claim: reduce them only with a
-documented review or a trusted imported audit. Refresh imports deliberately and
-commit the resulting `supply-chain/imports.lock` change with the dependency
-update.
+## Pull requests
 
-For generated programs, use `writeShellApplication` with `runtimeInputs` for a
-short installed Bash command. Use `nix/lib/writers.nix` for checked Bash source
-templates, and `writers.writePython3Bin` for a single Python executable. Use
-`replaceVars` or `replaceVarsWith` for complete `@name@` file templates and
-`builtins.replaceStrings` only for small evaluation-time strings. Package-phase
-source edits must use `substituteInPlace --replace-fail`.
+- Sign off each commit with `git commit --signoff`. That certifies the
+  [Developer Certificate of Origin](https://developercertificate.org/).
+- Explain what changes for the user, and what changes for an attacker.
+- Add a line to [CHANGELOG.md](CHANGELOG.md) if users will notice.
 
-## Rust source boundaries
+Dependency updates arrive as grouped pull requests one week after release, and security updates at once.
 
-The Nix package includes Cargo manifests and configuration, toolchain metadata,
-licenses, crates with their tests and fixtures, and embedded schemas. Workflow,
-documentation and Nix-module edits do not invalidate the Rust package source.
-Documentation and module checks retain their own inputs. Update
-`flake/rust-source.nix` when the Rust build gains another input location.
+## Releases
 
-A native package build verifies that the filtered source supplies the Rust
-workspace and its retained tests.
-
-## CI inventories
-
-The stable compiler and components come from `rust-toolchain.toml`; the MSRV
-comes from `workspace.package.rust-version` in `Cargo.toml`. The Nix package and
-documentation versions also use the workspace version. Update those manifests
-instead of repeating version edits in workflows.
-
-Fuzz smoke tests run every binary registered in `fuzz/Cargo.toml`, each with the
-same bounded time budget. Adding or removing a target changes CI automatically.
-Python syntax checks cover tracked Python files, and Ruff discovers files from
-the repository root. The type checker covers surviving Python CI helpers.
-
-Portable formatter and hook checks are exposed as `lintChecks` and run in the
-required x86 Linux Nix job. `ciChecks` contains every remaining native check,
-computed from `checks` rather than a separate allowlist. All three platforms
-build those checks through the shared CI action and validate flake output
-schemas. Ordinary `nix flake check` still builds the complete local check set.
-
-## Test evidence
-
-Rust recovery tests exercise CLI behavior using disposable state. Module
-assertions validate setting combinations; library tests validate pure helper
-contracts. Neither establishes real boot, mount or service behavior. Record
-native deployment and operational recovery evidence separately.
-
-## Source filenames
-
-Use lowercase snake_case for Python sources, including executable helpers and
-test fixtures. Use lowercase kebab-case for shell helpers and ordinary assets.
-Name scripts by their behavior or package phase, such as `post-install.sh`,
-rather than extraction ordinals, line numbers or interpolation fragments. Keep
-native manifests, language entry points, public package/module identities, real
-version numbers and discovery-test filenames stable. An installed command can
-keep its hyphenated name when its Python source uses underscores.
-
-Update callers, imports, fixture loaders, source filters and per-file lint
-selections when moving a source. Check derived filenames as well as literal
-paths, and preserve file permissions.
+1. Set the version in `Cargo.toml` and rename "Unreleased" in `CHANGELOG.md` to `X.Y.Z`.
+2. Merge, then tag that commit `vX.Y.Z`. The release workflow builds, attests and publishes it.

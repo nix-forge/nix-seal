@@ -1,11 +1,8 @@
-# Pull request
+<!-- What changes for the user, and why? Link the issue if there is one. -->
 
-## Change
+<!-- What changes for an attacker? Write "nothing" if so. -->
 
-## Security and compatibility impact
-
-- [ ] No plaintext, private identities, or prompt responses are committed.
-- [ ] Relevant Rust or Nix library tests cover changed policy and failure paths.
-- [ ] Threat model and ADRs are updated when a trust boundary changed.
-- [ ] Dependency changes were individually reviewed.
-- [ ] Commits include DCO sign-off.
+- [ ] `nix flake check` passes, or I say below what I could not run
+- [ ] `docs/design.md` and the guides match the new behaviour
+- [ ] Commits are signed off (`git commit --signoff`)
+- [ ] No real secret or key is included

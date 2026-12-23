@@ -1,283 +1,169 @@
-self:
-args@{
+{
   config,
   lib,
-  osConfig ? null,
   pkgs,
+  osConfig ? null,
   ...
 }:
 let
   cfg = config.nixSeal;
-  configName = args.configName or (config._module.args.configName or null);
-  hostConfigName =
-    if osConfig != null then osConfig._module.specialArgs.configName or configName else null;
-  nixSealDefaultConfiguration = args.nixSealDefaultConfiguration or null;
-  configurationSelector =
-    if osConfig != null && hostConfigName != null then
-      "${
-        if pkgs.stdenv.hostPlatform.isDarwin then "darwinConfigurations" else "nixosConfigurations"
-      }.${hostConfigName}"
-    else if osConfig == null && configName != null then
-      "homeConfigurations.${configName}"
+  inherit (pkgs.stdenv.hostPlatform) isLinux isDarwin;
+  activate = lib.getExe' cfg.package "nix-seal-activate";
+  systemctl = lib.getExe' pkgs.systemd "systemctl";
+
+  # Not `osConfig != null`: standalone configurations can pass one too.
+  inSystem = config.submoduleSupport.enable;
+
+  # - On Linux, $XDG_RUNTIME_DIR, reached through a link with a fixed path. Never
+  #   the directory of the system, which a user could fill or block.
+  # - On macOS inside a system configuration that uses nix-seal, its RAM disk for
+  #   Home Manager users.
+  # - On macOS alone, ~/Library/Caches, because a user cannot mount a RAM disk.
+  embedded = isDarwin && inSystem && osConfig.nixSeal.directory or null != null;
+  hostName = osConfig.networking.hostName or null;
+
+  setup =
+    if isLinux then
+      ''
+        if [[ ! -d $XDG_RUNTIME_DIR ]]; then
+          echo "nix-seal: no user session; secrets are delivered at the next login" >&2
+          exit 0
+        fi
+        mkdir -p -- "$XDG_RUNTIME_DIR/nix-seal"
+        mkdir -p -- "$(dirname -- ${root})"
+        ln -sfnT -- "$XDG_RUNTIME_DIR/nix-seal" ${root}
+      ''
+    else if embedded then
+      ''
+        # At login or in a switch the system may still be creating this directory.
+        for _ in {1..60}; do
+          [[ ! -d ${root} ]] || break
+          sleep 1
+        done
+      ''
     else
-      null;
-  isDefaultConfiguration =
-    configurationSelector != null && nixSealDefaultConfiguration == configurationSelector;
-  inherit (import ./support.nix { inherit lib pkgs; }) groupCredentials escapeSystemdExecArgs;
-  integratedLinux =
-    pkgs.stdenv.hostPlatform.isLinux && osConfig != null && (osConfig.nixSeal.enable or false);
-  integratedLinuxVolatile =
-    integratedLinux && (osConfig.nixSeal.linux.volatileRuntime.enable or false);
-  integratedDarwinVolatile =
-    pkgs.stdenv.hostPlatform.isDarwin
-    && osConfig != null
-    && (osConfig.nixSeal.enable or false)
-    && (osConfig.nixSeal.darwin.volatileRuntime.enable or false);
-  linuxRuntimeRoot = "/run/nix-seal/users/${config.home.username}";
-  # macOS exposes /var as a symlink to /private/var. Keep generated secret
-  # paths symlink-free so consumers using O_NOFOLLOW can validate them.
-  darwinRuntimeRoot = "/private/var/run/nix-seal/users/${config.home.username}";
-  cleanupLegacyDarwinRuntime = lib.optionalString integratedDarwinVolatile (
-    (import ../lib/render-text.nix) ./scripts/home-manager-cleanup-darwin-runtime.sh {
-      lib_getExe_cfg_package = lib.getExe cfg.package;
-      lib_escapeShellArg_config_home_homeDirectory_Library_Caches_ = lib.escapeShellArg "${config.home.homeDirectory}/Library/Caches/nix-seal";
+      "mkdir -p -- ${root}";
+  root = lib.escapeShellArg cfg.root;
+
+  deliver = pkgs.callPackage ./apply.nix (
+    {
+      nix-seal = cfg.package;
+      document = cfg.documentFiles.current;
+      options = lib.optionalString isLinux ''--root "$XDG_RUNTIME_DIR/nix-seal"'';
+      setup = ''
+        ${lib.optionalString isLinux ''export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$UID}"''}
+        ${setup}
+        nix-seal-activate keygen ${lib.escapeShellArg cfg.identity} > /dev/null || true
+      '';
     }
-  );
-  bootPhases = [
-    "users"
-    "activation"
-    "services"
-  ];
-  credentialId = value: builtins.head (lib.splitString ":" (toString value));
-  activate =
-    phase: spec:
-    let
-      runtimeSuffix = if phase == "activation" then "" else "/${phase}";
-      runtimeRoot =
-        if integratedLinuxVolatile then
-          lib.escapeShellArg "${linuxRuntimeRoot}${runtimeSuffix}"
-        else if pkgs.stdenv.hostPlatform.isLinux then
-          ''"$XDG_RUNTIME_DIR/nix-seal${runtimeSuffix}"''
-        else if integratedDarwinVolatile then
-          lib.escapeShellArg "${darwinRuntimeRoot}${runtimeSuffix}"
-        else
-          lib.escapeShellArg "${config.home.homeDirectory}/Library/Caches/nix-seal${runtimeSuffix}";
-    in
-    (import ./../lib/render-text.nix) ./scripts/home-manager-activate.sh {
-      runtimeSetup = lib.optionalString integratedLinux (
-        (import ../lib/render-text.nix) ./scripts/home-manager-runtime-setup.sh {
-          inherit (pkgs) coreutils;
+    // (
+      if isLinux then
+        # Without a user manager there is no unit to restart.
+        lib.mapAttrs
+          (
+            _: verb:
+            ''[[ ! -S $XDG_RUNTIME_DIR/systemd/private ]] || ${systemctl} --user --no-block ${verb} -- "$unit"''
+          )
+          {
+            restart = "try-restart";
+            reload = "try-reload-or-restart";
+          }
+      else
+        {
+          restart = ''[[ $(/bin/launchctl print "gui/$UID/$unit" 2>&1) != *"state = running"* ]] || /bin/launchctl kickstart -k "gui/$UID/$unit"'';
         }
-      );
-      runtimeGuard = lib.optionalString (pkgs.stdenv.hostPlatform.isLinux && !integratedLinuxVolatile) (
-        builtins.readFile ./scripts/home-manager-runtime-guard.sh
-      );
-      lib_getExe_cfg_package = lib.getExe cfg.package;
-      inherit spec;
-      lib_escapeShellArg_cfg_identityFile = lib.escapeShellArg cfg.identityFile;
-      inherit runtimeRoot;
-      inherit cleanupLegacyDarwinRuntime;
-    };
-  runtimeRootFor =
-    phase:
-    let
-      runtimeSuffix = if phase == "activation" then "" else "/${phase}";
-    in
-    if integratedLinuxVolatile then
-      "${linuxRuntimeRoot}${runtimeSuffix}"
-    else if pkgs.stdenv.hostPlatform.isLinux then
-      "%t/nix-seal${runtimeSuffix}"
-    else if integratedDarwinVolatile then
-      "${darwinRuntimeRoot}${runtimeSuffix}"
-    else
-      "${config.home.homeDirectory}/Library/Caches/nix-seal${runtimeSuffix}";
-  persistentActivationArguments = phase: [
-    (lib.getExe cfg.package)
-    "activate"
-    "--spec"
-    (toString cfg.activationSpecs.${phase})
-    "--identity"
-    cfg.identityFile
-    "--runtime-root"
-    (runtimeRootFor phase)
-  ];
+    )
+  );
 in
 {
   imports = [
-    ((import ./shared.nix) {
-      inherit self;
-      targetKind = "homeManager";
-      runtimeDirectory =
-        if integratedLinuxVolatile then
-          linuxRuntimeRoot
-        else if pkgs.stdenv.hostPlatform.isLinux then
-          "%t/nix-seal"
-        else if integratedDarwinVolatile then
-          darwinRuntimeRoot
+    (import ./options.nix {
+      target =
+        if
+          lib.elem hostName [
+            null
+            ""
+          ]
+        then
+          null
         else
-          "${config.home.homeDirectory}/Library/Caches/nix-seal";
-      runtimeStorage =
-        if integratedLinuxVolatile then
-          "volatile-tmpfs-noswap"
-        else if integratedDarwinVolatile then
-          "volatile-tmpfs"
-        else
-          "persistent";
-      serviceManager = if pkgs.stdenv.hostPlatform.isLinux then "systemd-user" else "launchd-user";
-      serviceExecutable =
-        if pkgs.stdenv.hostPlatform.isLinux then
-          if integratedLinux then "/run/current-system/sw/bin/systemctl" else "${pkgs.systemd}/bin/systemctl"
-        else
-          "/bin/launchctl";
-      supportsServiceCredentials = true;
-      homeManagerRuntimeIdentity = true;
-      serviceCredentialConfig = bindings: {
-        systemd.user.services = lib.mapAttrs (_: credentials: {
-          Service.LoadCredential = lib.mkAfter credentials;
-        }) (groupCredentials bindings);
-        assertions = lib.mapAttrsToList (unit: credentials: {
-          assertion =
-            let
-              expectedNames = map credentialId credentials;
-              configuredNames = map credentialId (
-                lib.toList config.systemd.user.services.${unit}.Service.LoadCredential
-              );
-            in
-            lib.all (name: lib.count (configured: configured == name) configuredNames == 1) expectedNames;
-          message = "systemd user service ${unit}.service has a LoadCredential name that conflicts with nixSeal";
-        }) (groupCredentials bindings);
+          lib.toLower "${config.home.username}@${hostName}";
+      identity = "${config.home.homeDirectory}/.config/nix-seal/target.key";
+      enrol = _: add: "On that machine, as that user, run: ${add} --home";
+      host = if inSystem then osConfig.nixSeal.target or hostName else null;
+      throws = !inSystem;
+    })
+  ];
+
+  config = lib.mkMerge [
+    {
+      nixSeal = {
+        instance = "current";
+        root =
+          if isLinux then
+            "${config.xdg.stateHome}/nix-seal"
+          else if embedded then
+            "${osConfig.nixSeal.root}-home/${config.home.username}"
+          else
+            "${config.home.homeDirectory}/Library/Caches/nix-seal";
+      };
+    }
+    (lib.mkIf (cfg.directory != null) {
+      home.packages = [ cfg.package ];
+
+      warnings = lib.optional (isDarwin && !embedded) (
+        "nix-seal: standalone Home Manager on macOS keeps decrypted secrets on disk, in ${cfg.root}. "
+        + "Use the nix-darwin module too for a RAM-backed directory."
+      );
+
+      home.activation = {
+        # Without a key, for example on a reinstalled machine, the rest of the
+        # profile still arrives. The delivery then makes a key to enrol.
+        nixSealCheck = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
+          nixSealKey=1
+          if [[ -e ${lib.escapeShellArg cfg.identity} ]]; then
+            ${activate} check ${cfg.documentFiles.current}
+          elif ${lib.boolToString (cfg.documents.current.secrets != [ ])}; then
+            nixSealKey=
+            warnEcho ${lib.escapeShellArg "nix-seal: no key yet, so no secrets. This activation makes one. Enrol it: nix-seal target add ${cfg.target} --home --replace"}
+          fi
+        '';
+        # Entries that read a secret go after "nixSeal".
+        nixSeal = lib.hm.dag.entryBetween [ "reloadSystemd" "setupLaunchAgents" ] [ "writeBoundary" ] ''
+          run ${deliver} || [[ -z $nixSealKey ]]
+        '';
+      };
+
+      # Login. Ordered before basic.target, so ordinary user services find their
+      # secrets without naming this unit.
+      systemd.user.services.nix-seal = lib.mkIf isLinux {
+        Unit = {
+          Description = "Deliver nix-seal secrets";
+          DefaultDependencies = false;
+          Conflicts = [ "shutdown.target" ];
+          Before = [
+            "basic.target"
+            "shutdown.target"
+          ];
+          # The activation entry has delivered already.
+          X-SwitchMethod = "keep-old";
+        };
+        Service = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = deliver;
+        };
+        Install.WantedBy = [ "basic.target" ];
+      };
+      launchd.agents.nix-seal = lib.mkIf isDarwin {
+        enable = true;
+        config = {
+          ProgramArguments = [ deliver ];
+          RunAtLoad = true;
+          ProcessType = "Background";
+          StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/nix-seal.log";
+        };
       };
     })
   ];
-  config = lib.mkIf cfg.enable {
-    # Keep the public, non-decrypting authoring commands available to the
-    # profile owner. Private identities remain out-of-store runtime paths.
-    home.packages = [ cfg.package ];
-    assertions = [
-      {
-        assertion =
-          pkgs.stdenv.hostPlatform.isLinux
-          || lib.all (secret: secret.serviceCredentials == [ ]) (builtins.attrValues config.nixSeal.secrets);
-        message = "Home Manager nixSeal serviceCredentials require Linux systemd user services";
-      }
-      {
-        assertion = !(cfg.activationSpecs ? partitioning);
-        message = "nixSeal partitioning-phase secrets require installer provisioning and cannot run in Home Manager";
-      }
-    ];
-    home.activation = lib.mkMerge [
-      (lib.mkIf (cfg.activationSpecs != { }) {
-        nixSealReadiness = lib.hm.dag.entryBefore [ "writeBoundary" ] (
-          lib.escapeShellArgs (
-            [
-              (lib.getExe cfg.package)
-              "readiness"
-            ]
-            ++ lib.concatMap (spec: [
-              "--spec"
-              (toString spec)
-            ]) (builtins.attrValues cfg.activationSpecs)
-            ++ [
-              "--deployment"
-              (toString cfg.deploymentFile)
-            ]
-            ++ lib.optionals (configurationSelector != null) [
-              "--configuration"
-              configurationSelector
-            ]
-            ++ lib.optionals isDefaultConfiguration [ "--default-configuration" ]
-          )
-        );
-      })
-      (lib.mkIf (cfg.activationSpecs ? users) {
-        nixSealUsers = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-          activate "users" cfg.activationSpecs.users
-        );
-      })
-      (lib.mkIf (cfg.activationSpecs ? activation) {
-        nixSeal = lib.hm.dag.entryAfter (
-          if cfg.activationSpecs ? users then [ "nixSealUsers" ] else [ "writeBoundary" ]
-        ) (activate "activation" cfg.activationSpecs.activation);
-      })
-      (lib.mkIf (cfg.activationSpecs ? services) {
-        nixSealServices = lib.hm.dag.entryAfter (
-          (
-            if cfg.activationSpecs ? activation then
-              [ "nixSeal" ]
-            else if cfg.activationSpecs ? users then
-              [ "nixSealUsers" ]
-            else
-              [ "writeBoundary" ]
-          )
-          ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin "setupLaunchAgents"
-        ) (activate "services" cfg.activationSpecs.services);
-      })
-    ];
-    systemd.user.services = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
-      lib.listToAttrs (
-        lib.concatMap (
-          phase:
-          lib.optional (builtins.hasAttr phase cfg.activationSpecs) {
-            name = "nix-seal-${phase}";
-            value = {
-              Unit = {
-                Description = "Materialize nix-seal ${phase} generation";
-                After = [ "default.target" ];
-              };
-              Service = {
-                Type = "oneshot";
-                RemainAfterExit = true;
-                UMask = "0077";
-                ExecStart =
-                  escapeSystemdExecArgs (lib.init (persistentActivationArguments phase))
-                  + " "
-                  + (
-                    # Only this internally generated path may expand a specifier.
-                    if !integratedLinuxVolatile then
-                      builtins.toJSON (runtimeRootFor phase)
-                    else
-                      escapeSystemdExecArgs [ (runtimeRootFor phase) ]
-                  );
-              };
-              Install.WantedBy = [ "default.target" ];
-            };
-          }
-        ) bootPhases
-      )
-    );
-    launchd.agents = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
-      lib.listToAttrs (
-        lib.concatMap (
-          phase:
-          lib.optional (builtins.hasAttr phase cfg.activationSpecs) {
-            name = "nix-seal-${phase}";
-            value = {
-              enable = true;
-              # Aqua login loads agents in the GUI session where their consumers
-              # run. Keep this overridable for explicitly managed user domains.
-              domain = lib.mkDefault "gui";
-              config = {
-                Label = "io.nix-seal.${phase}";
-                ProgramArguments = persistentActivationArguments phase;
-                RunAtLoad = true;
-                ProcessType = "Background";
-              };
-            };
-          }
-        ) bootPhases
-      )
-    );
-    warnings =
-      lib.optional (pkgs.stdenv.hostPlatform.isDarwin && !integratedDarwinVolatile) (
-        "nix-seal standalone Home Manager target for ${config.home.username} on macOS stores runtime plaintext "
-        + "under ~/Library/Caches/nix-seal; this location is not guaranteed memory-backed. "
-        + "Home Manager embedded in nix-darwin can instead use the nix-darwin-managed volatile runtime."
-      )
-      ++ lib.optional (pkgs.stdenv.hostPlatform.isLinux && !integratedLinuxVolatile) (
-        "nix-seal standalone Home Manager target for ${config.home.username} on Linux stores runtime plaintext "
-        + "under $XDG_RUNTIME_DIR/nix-seal. The directory is required and runtime permissions are validated, "
-        + "but standalone Home Manager cannot guarantee that it is a noswap memory-backed filesystem. "
-        + "Home Manager embedded in NixOS can instead use the NixOS-managed noswap tmpfs."
-      );
-  };
 }

@@ -1,75 +1,17 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directory: "/"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "05:00"
-      timezone: America/Los_Angeles
-    open-pull-requests-limit: 1
-    rebase-strategy: auto
-    labels: ["dependencies", "rust"]
-    commit-message:
-      prefix: "deps"
-      include: scope
+    directories: ["/", "/fuzz"]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
-      cargo-minor-patch:
-        patterns: ["*"]
+      cargo: { patterns: ["*"] }
   - package-ecosystem: github-actions
     directory: "/"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "05:30"
-      timezone: America/Los_Angeles
-    open-pull-requests-limit: 2
-    rebase-strategy: auto
-    labels: ["dependencies", "github-actions"]
-    commit-message:
-      prefix: "ci"
-      include: scope
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
-      shared-ci:
-        # Shared actions must move to the same reviewed commit together.
-        patterns: ["nix-forge/ci", "nix-forge/ci/*"]
-        exclude-patterns:
-          - "nix-forge/ci/.github/workflows/slsa-*"
-          - "nix-forge/ci/actions/repository-checks"
-      github-actions-minor-patch:
-        patterns: ["*"]
-        update-types:
-          - minor
-          - patch
+      actions: { patterns: ["*"] }
   - package-ecosystem: nix
     directory: "/"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: America/Los_Angeles
-    open-pull-requests-limit: 1
-    rebase-strategy: auto
-    labels: ["dependencies", "nix"]
-    commit-message:
-      prefix: "build"
-      include: scope
-    groups:
-      nix-inputs-minor-patch:
-        patterns: ["*"]
-  - package-ecosystem: nix
-    directory: "/flake/dev"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:30"
-      timezone: America/Los_Angeles
-    open-pull-requests-limit: 1
-    rebase-strategy: auto
-    labels: ["dependencies", "nix", "tooling"]
-    commit-message:
-      prefix: "build"
-      include: scope
-    groups:
-      nix-dev-inputs-minor-patch:
-        patterns: ["*"]
+    schedule: { interval: weekly }

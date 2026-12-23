@@ -1,9 +1,7 @@
-/target/
-__pycache__/
-/.direnv/
-/result
-*.age.tmp
-*.identity
-**/.nix-seal/
-**/.nix-seal.lock
-.pre-commit-config.yaml
+target/
+result
+result-*
+mutants.out*/
+fuzz/target/
+fuzz/corpus/
+fuzz/artifacts/

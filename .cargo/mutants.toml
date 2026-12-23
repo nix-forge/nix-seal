@@ -1,0 +1,11 @@
+test_tool = "nextest"
+additional_cargo_args = ["--locked", "--config", "build.warnings='allow'"]
+additional_cargo_test_args = ["--no-tests=fail"]
+# Mutants routinely trip denied lints; judge them by behaviour alone.
+cap_lints = true
+gitignore = true
+timeout_multiplier = 3.0
+minimum_test_timeout = 20.0
+examine_globs = ["crates/seal-core/src/**/*.rs"]
+# Not observable from safe tests, so a survivor says nothing.
+exclude_re = ["impl (fmt::)?Debug", "impl Drop", "impl Zeroize"]
