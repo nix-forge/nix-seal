@@ -5,8 +5,8 @@ export default function NotFound() {
   return (
     <main className="mx-auto flex max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
       <svg
-        className="w-64 rounded-2xl bg-sea"
-        viewBox="40 40 720 600"
+        className="w-56 rounded-2xl bg-sea"
+        viewBox="150 76 500 580"
         data-seal="shut"
         aria-hidden="true"
       >

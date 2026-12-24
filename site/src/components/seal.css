@@ -1,9 +1,18 @@
 .seal-fur {
-  fill: #f3f8fb;
+  fill: #f5f9fc;
+}
+
+.seal-side,
+.seal-muzzle {
+  fill: #e2edf4;
 }
 
 .seal-shade {
-  fill: #cfe0ea;
+  fill: #d3e3ed;
+}
+
+.seal-tail {
+  fill: #b9d0de;
 }
 
 .seal-ink {
@@ -38,19 +47,52 @@
   stroke-linejoin: round;
 }
 
+.seal-paper rect {
+  fill: #fff;
+  stroke: #d3e3ed;
+  stroke-width: 6;
+}
+
+.seal-perforation,
+.seal-lattice,
+.seal-shine {
+  fill: #fff;
+  stroke: #fff;
+  stroke-linecap: round;
+}
+
+.seal-lattice {
+  fill: none;
+  stroke: #7fb8d6;
+}
+
+.seal-shine {
+  fill: none;
+  stroke: #f58b7b;
+}
+
 .seal-label,
-.seal-value {
+.seal-value,
+.seal-method {
   fill: #0a2236;
   font-family: var(--font-mono);
-  font-size: 27px;
   font-weight: 700;
   text-anchor: middle;
+}
+
+.seal-value {
+  font-size: 37px;
+}
+
+.seal-method {
+  fill: #f2f9fc;
+  font-family: var(--font-display);
 }
 
 .seal-label {
   fill: #48657a;
   font-family: var(--font-sans);
-  font-size: 21px;
+  font-size: 27px;
   font-weight: 600;
 }
 
@@ -78,8 +120,8 @@
   transform: none;
 }
 
-[data-seal="open"] .seal-letter {
-  transform: translateY(56px);
+[data-seal="open"] .seal-brows {
+  transform: translateY(-9px);
 }
 
 [data-seal="open"] .seal-paper {
@@ -97,8 +139,17 @@
 
 /* The wax breaks, the flap goes up, and then the letter comes out. */
 @media (prefers-reduced-motion: no-preference) {
-  .seal-letter {
-    transition: transform 320ms cubic-bezier(0.3, 0, 0.2, 1);
+  .seal-brows {
+    transition: transform 200ms;
+  }
+
+  .seal-pupil circle {
+    animation: seal-blink 5.5s infinite;
+    transform-origin: 400px 258px;
+  }
+
+  [data-asker="stranger"] .seal-face {
+    animation: seal-no 700ms ease-in-out;
   }
 
   .seal-pupil {
@@ -151,5 +202,34 @@
     & .seal-paper {
       transition: transform 420ms 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
     }
+  }
+}
+
+@keyframes seal-blink {
+  0%,
+  95%,
+  100% {
+    transform: none;
+  }
+
+  97% {
+    transform: scaleY(0.06);
+  }
+}
+
+@keyframes seal-no {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  18%,
+  58% {
+    transform: translateX(-13px);
+  }
+
+  38%,
+  78% {
+    transform: translateX(13px);
   }
 }

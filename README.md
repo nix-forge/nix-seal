@@ -1,5 +1,5 @@
 <div align="center">
-  <h1><img src=".github/assets/banner.svg" alt="nix-seal: put your passwords in Git. Only your machines can open them. Encrypted secrets for NixOS, macOS and Home Manager, delivered on every rebuild." width="100%" /></h1>
+  <h1><img src=".github/assets/banner.svg" alt="nix-seal. Go ahead, keep your passwords in Git. nix-seal locks each one, and only your own computers can open them." width="100%" /></h1>
 
   <p>
     <a href="https://nix-forge.github.io/nix-seal/docs/quick-start/"><strong>Quick start</strong></a> ·
@@ -36,7 +36,7 @@ once, and your next rebuild puts it where it belongs. This server needs three, a
   asked for their own values.
 - **Small enough to read.** About 9,000 lines of Rust. No `unsafe`, no daemon, no server.
 
-<img src=".github/assets/who-opens.svg" alt="Your server opens the letter with its own key and reads the backup password. For anyone else who has the repository, it stays sealed." width="100%" />
+<img src=".github/assets/who-opens.svg" alt="Your server asks, and the seal opens his letter and shows the backup password. A stranger asks, and the letter stays sealed: copying the repository does not get you the key." width="100%" />
 
 > [!WARNING]
 > nix-seal is new and has not been independently audited. Keep a second copy of anything

@@ -44,9 +44,9 @@ export async function GET(
       <img
         src={seal}
         alt=""
-        width={608}
-        height={508}
-        style={{ position: "absolute", right: 0, bottom: 0 }}
+        width={408}
+        height={530}
+        style={{ position: "absolute", right: 72, bottom: 50 }}
       />
       <span style={{ fontSize: 40, color: "#b9dcec" }}>{appName}</span>
       <div
@@ -54,7 +54,7 @@ export async function GET(
           display: "flex",
           flexDirection: "column",
           gap: 24,
-          width: 560,
+          width: 600,
         }}
       >
         <span style={{ fontSize: 62, lineHeight: 1.05 }}>

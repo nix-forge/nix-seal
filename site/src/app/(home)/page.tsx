@@ -121,17 +121,16 @@ export default function HomePage() {
     <main>
       <section className="bg-sea text-white">
         <div
-          className={`${band} grid items-end gap-x-12 gap-y-10 pt-12 lg:grid-cols-[1.05fr_1fr]`}
+          className={`${band} grid items-end gap-x-12 gap-y-10 py-12 lg:grid-cols-[1.05fr_1fr]`}
         >
-          <div className="self-center lg:pb-14">
-            <h1 className="display text-[2.7rem] leading-[1.04] font-bold sm:text-6xl">
-              <span className="block">Put your passwords in Git.</span>{" "}
-              <span className="block">Only your machines can open them.</span>
+          <div className="self-center">
+            <h1 className="display text-[2.7rem] leading-[1.04] font-bold text-balance sm:text-6xl">
+              Go ahead, keep your passwords in Git.
             </h1>
             <p className="mt-6 max-w-lg text-lg text-foam">
-              nix{"\u2011"}seal encrypts the passwords, tokens and keys that
-              your NixOS, macOS and Home Manager setup needs. It asks for each
-              one once, and your next rebuild puts it where it belongs.
+              nix{"\u2011"}seal locks each one, and only your own computers can
+              open them. It works with NixOS, macOS and Home Manager, and your
+              next rebuild puts every password where it belongs.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link className="button button-wax" href="/docs/quick-start">
@@ -326,8 +325,8 @@ export default function HomePage() {
               </div>
             </div>
             <svg
-              className="hidden w-64 shrink-0 sm:block"
-              viewBox="170 76 460 250"
+              className="hidden w-56 shrink-0 sm:block"
+              viewBox="208 110 384 270"
               data-seal="shut"
               aria-hidden="true"
             >
