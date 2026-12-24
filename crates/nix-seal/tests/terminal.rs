@@ -281,3 +281,26 @@ fn assert_no_plaintext(lab: &Lab) {
         assert!(!path.parent().unwrap().exists(), "{}", path.display());
     }
 }
+
+#[test]
+fn colours_only_on_a_terminal_that_wants_them() {
+    let lab = Lab::filled("colours");
+    // The name of the directory tries to colour the message itself.
+    let args = ["--dir", "\u{1b}[32mSaved.", "list"];
+    let xterm = ("TERM", "xterm-256color");
+    let shown = lab.messages_on_terminal(&args, &[xterm]);
+    assert!(shown.starts_with("\u{1b}[1;31mError:\u{1b}[0m "), "{shown}");
+    assert!(shown.contains("\\u{1b}[32mSaved."), "{shown}");
+    assert!(!shown.contains("\u{1b}[32m"), "{shown}");
+    for variables in [&[("TERM", "dumb")][..], &[xterm, ("NO_COLOR", "1")]] {
+        let shown = lab.messages_on_terminal(&args, variables);
+        assert!(shown.starts_with("Error: "), "{shown}");
+        assert!(!shown.contains('\u{1b}'), "{shown}");
+    }
+    let shown = lab.messages_on_terminal(&args, &[xterm, ("NO_COLOR", "")]);
+    assert!(shown.contains("\u{1b}[1;31m"), "{shown}");
+    let mut command = lab.command(&args);
+    command.env("TERM", "xterm");
+    let run = common::finish(command, "").failure(&["Error: "]);
+    assert!(!run.stderr.contains('\u{1b}'), "{}", run.stderr);
+}
