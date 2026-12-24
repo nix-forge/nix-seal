@@ -10,7 +10,7 @@
   </p>
 
   <a href="https://github.com/nix-forge/nix-seal/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nix-forge/nix-seal/actions/workflows/ci.yml/badge.svg?event=merge_group" /></a>
-  <a href="https://scorecard.dev/viewer/?uri=github.com/nix-forge/nix-seal"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/nix-forge/nix-seal/badge" /></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/nix-forge/nix-seal"><img alt="OpenSSF Scorecard" src="https://github.com/nix-forge/nix-seal/actions/workflows/scorecard.yml/badge.svg?branch=main" /></a>
   <a href="#license"><img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-blue" /></a>
 </div>
 

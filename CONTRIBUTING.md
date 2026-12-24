@@ -11,6 +11,7 @@ secret or key.
 ```console
 $ git clone https://github.com/nix-forge/nix-seal && cd nix-seal
 $ nix develop        # every tool that you need
+$ prek install       # checks before each commit and push
 $ cargo nextest run --workspace --locked
 ```
 
@@ -21,8 +22,9 @@ change that document first.
 
 | When | Run |
 | --- | --- |
-| before a commit | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked`, `cargo nextest run --workspace --locked` |
-| before a pull request | `nix flake check -L` |
+| before a commit, by the hooks | formatting, spelling, workflows and leaked secrets: `prek run` |
+| while you work | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked`, `cargo nextest run --workspace --locked` |
+| before a push, by the hooks | `nix flake check -L`, and advisories for dependencies |
 | after changing the documentation | the site build below, which also checks the links |
 | weekly, in CI | advisories, fuzzing, mutation tests, reproducible build |
 

@@ -1,0 +1,6 @@
+{
+  "Exclude": ["\\.(cms|sig)$", "TEST-ONLY-"],
+  "Disable": {
+    "IndentSize": true
+  }
+}

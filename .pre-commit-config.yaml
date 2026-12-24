@@ -1,0 +1,101 @@
+# Checks before a commit and a push. Install them once with `prek install`; CI runs them on all files.
+# Each command comes from the development shell, so they also work outside of it.
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+repos:
+  - repo: builtin
+    hooks:
+      - id: check-added-large-files
+        exclude: ^docs/assets/
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-symlinks
+      - id: check-toml
+      - id: check-yaml
+      - id: detect-private-key
+        # Test-only keys, and a test that looks for the header of a key.
+        exclude: (/TEST-ONLY-[^/]*|^crates/nix-seal/tests/terminal\.rs)$
+  - repo: local
+    hooks:
+      - id: rustfmt
+        name: rustfmt
+        entry: nix develop --command cargo fmt --all --check
+        language: system
+        types: [rust]
+        exclude: ^fuzz/
+        pass_filenames: false
+      - id: rustfmt-fuzz
+        name: rustfmt (fuzz targets)
+        entry: nix develop --command cargo fmt --manifest-path fuzz/Cargo.toml --check
+        language: system
+        files: ^fuzz/.*\.rs$
+        pass_filenames: false
+      - id: nixfmt
+        name: nixfmt
+        entry: nix develop --command nixfmt --check
+        language: system
+        types: [nix]
+        require_serial: true
+      - id: statix
+        name: statix
+        entry: nix develop --command statix check
+        language: system
+        types: [nix]
+        pass_filenames: false
+      - id: deadnix
+        name: deadnix
+        entry: nix develop --command deadnix --fail
+        language: system
+        types: [nix]
+        require_serial: true
+      - id: typos
+        name: typos
+        entry: nix develop --command typos --force-exclude
+        language: system
+        types: [text]
+        require_serial: true
+      - id: editorconfig-checker
+        name: editorconfig-checker
+        entry: nix develop --command editorconfig-checker
+        language: system
+        types: [text]
+        require_serial: true
+      - id: gitleaks
+        name: gitleaks
+        entry: nix develop --command gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+      - id: actionlint
+        name: actionlint
+        entry: nix develop --command actionlint
+        language: system
+        files: ^\.github/workflows/
+        require_serial: true
+      - id: zizmor
+        name: zizmor
+        entry: nix develop --command zizmor --offline --persona=pedantic --quiet
+        language: system
+        files: ^\.github/workflows/
+        require_serial: true
+      - id: pinact
+        name: pinact
+        entry: nix develop --command pinact run --fix=false --no-api
+        language: system
+        files: ^\.github/workflows/
+        require_serial: true
+      - id: nix-flake-check
+        name: nix flake check
+        entry: nix flake check
+        language: system
+        stages: [pre-push]
+        always_run: true
+        pass_filenames: false
+      - id: cargo-deny-advisories
+        name: cargo deny (advisories)
+        entry: nix develop --command cargo deny --locked check advisories
+        language: system
+        stages: [pre-push]
+        always_run: true
+        pass_filenames: false
