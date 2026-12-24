@@ -1,0 +1,43 @@
+---
+title: "Home Manager"
+description: "Mail in the terminal, and an SSH key that follows you to every computer."
+---
+
+A home has secrets of its own, and you need no root to use them. This one reads mail with
+[aerc](https://aerc-mail.org) and brings your SSH key for GitHub:
+
+<include lang="nix" meta='title="home.nix"'>
+  ../../../../examples/home.nix
+</include>
+
+Set up the home first, as in [Home Manager and macOS](../guides/home-manager-and-macos.md).
+
+## Fill in the secrets
+
+An SSH key has many lines, so pipe the file in instead of typing it. `fill` asks for the rest:
+
+```console
+$ nix-seal set github-ssh-key --to alice@laptop < ~/.ssh/id_ed25519
+$ nix-seal fill alice@laptop
+mail-password for alice@laptop (1 to go)
+  Fastmail: Settings, Privacy & Security, App passwords
+Value (hidden; Enter skips it):
+Saved.
+$ home-manager switch --flake .#alice@laptop
+```
+
+## See that it works
+
+```console
+$ ssh -T git@github.com
+Hi alice! You've successfully authenticated, but GitHub does not provide shell access.
+$ aerc
+```
+
+You can now delete `~/.ssh/id_ed25519`, once `nix-seal show github-ssh-key` prints it.
+
+On your next computer, enrol the home and share both secrets with it:
+
+```console
+$ nix-seal grant mail-password github-ssh-key --to alice@desktop
+```

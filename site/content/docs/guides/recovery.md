@@ -1,4 +1,7 @@
-# Recovery
+---
+title: "Recovery"
+description: "Lost keys, stolen machines, Git conflicts, and reading files without nix-seal."
+---
 
 | What happened | What to do |
 | --- | --- |
@@ -21,7 +24,7 @@ replace the values too.
 2. Remove the old fingerprint from `trustedSigners`.
 3. Run `nix-seal fill HOST --rotate` for each machine, and rebuild them.
 4. On your other admin computers, run `git pull` and then the `nix-seal list --signer ...` command
-   that step 1 printed.
+    that step 1 printed.
 
 ## When nix-seal asks who signed
 
@@ -55,7 +58,7 @@ The files are standard CMS. OpenSSL 3.6 or later opens them with your recovery c
 
 ```console
 $ key=secrets/alice/keys/recovery.key.pem inner=$(mktemp)   # each step asks for the recovery code
-$ openssl cms -decrypt -binary -inform DER -in secrets/alice/files/token.cms -inkey $key -out $inner
+$ openssl cms -decrypt -binary -inform DER -in secrets/alice/files/backup-password.cms -inkey $key -out $inner
 $ openssl cms -decrypt -binary -inform DER -in $inner -inkey <(sed '1,/-END/d' $key)
 $ rm $inner                                           # no longer safe from quantum computers
 ```

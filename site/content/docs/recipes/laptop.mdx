@@ -1,0 +1,50 @@
+---
+title: "Laptop"
+description: "Joins your Wi-Fi and accepts your password from the first boot."
+---
+
+After a fresh installation, this laptop is already in your Wi-Fi and knows your password. Neither is
+readable in your repository.
+
+<include lang="nix" meta='title="laptop.nix"'>
+  ../../../../examples/laptop.nix
+</include>
+
+NetworkManager replaces `$WIFI_PASSWORD` when it writes the connection. The value itself is not in the
+Nix store.
+
+## Fill in the secrets
+
+Your login is stored as a hash, which is what NixOS expects. Make one first:
+
+```console
+$ mkpasswd
+Password:
+$y$j9T$...
+```
+
+Copy the line that starts with `$y$`, and paste it when nix-seal asks for `alice-login`:
+
+```console
+$ nix-seal fill laptop
+```
+
+<Callout title="Does the account already exist?">
+  NixOS sets this password when it creates the account, and later changes with `passwd` win. To let the
+  configuration decide every time, set `users.mutableUsers = false`. Check in a second session that
+  you can still log in before you close the first one.
+</Callout>
+
+## Use the Wi-Fi on a second computer
+
+Import the Wi-Fi part there as well. `fill` sees that the value exists, and asks whether the other
+computer may have it, so you do not type it again. Or share it yourself:
+
+```console
+$ nix-seal grant wifi-password --to desktop
+```
+
+## Install a new laptop with its secrets
+
+A new machine has no key yet, so nix-seal can make one in advance. See
+[a new machine](../guides/machines.md#a-new-machine).

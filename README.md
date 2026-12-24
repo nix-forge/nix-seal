@@ -1,38 +1,42 @@
-<h1 align="center">nix-seal</h1>
+<div align="center">
+  <h1><img src=".github/assets/banner.svg" alt="nix-seal. Go ahead, keep your passwords in Git. nix-seal locks each one, and only your own computers can open them." width="100%" /></h1>
 
-<p align="center">
-  <b>Post-quantum secrets for NixOS, nix-darwin and Home Manager.</b><br>
-  Encrypted in Git, signed as a whole, decrypted only on the machines you choose.
-</p>
+  <p>
+    <a href="https://nix-forge.github.io/nix-seal/docs/quick-start/"><strong>Quick start</strong></a> ·
+    <a href="https://nix-forge.github.io/nix-seal/docs/">Documentation</a> ·
+    <a href="https://nix-forge.github.io/nix-seal/docs/recipes/home-server/">Recipes</a> ·
+    <a href="https://nix-forge.github.io/nix-seal/docs/concepts/comparison/">Comparison</a> ·
+    <a href="SECURITY.md">Security</a>
+  </p>
 
-<p align="center">
-  <a href="https://github.com/nix-forge/nix-seal/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nix-forge/nix-seal/actions/workflows/ci.yml/badge.svg?event=merge_group"></a>
-  <a href="https://scorecard.dev/viewer/?uri=github.com/nix-forge/nix-seal"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/nix-forge/nix-seal/badge"></a>
-  <a href="#license"><img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-blue"></a>
-</p>
+  <a href="https://github.com/nix-forge/nix-seal/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nix-forge/nix-seal/actions/workflows/ci.yml/badge.svg?event=merge_group" /></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/nix-forge/nix-seal"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/nix-forge/nix-seal/badge" /></a>
+  <a href="#license"><img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-blue" /></a>
+</div>
 
-<p align="center">
-  <a href="https://nix-forge.github.io/nix-seal/getting-started.html">Get started</a> ·
-  <a href="https://nix-forge.github.io/nix-seal/">Documentation</a> ·
-  <a href="https://nix-forge.github.io/nix-seal/options.html">Options</a> ·
-  <a href="docs/comparison.md">Comparison</a> ·
-  <a href="SECURITY.md">Security</a>
-</p>
+<br />
 
-![nix-seal asks for the secrets that a configuration needs](docs/assets/demo.gif)
+nix-seal encrypts the passwords, tokens and keys that your configuration needs. It asks for each one
+once, and your next rebuild puts it where it belongs. This server needs three, and you type one:
 
-You name a secret in your Nix configuration. `nix-seal fill` asks for its value,
-encrypts it for the machines that need it, and stages it in Git. The next rebuild delivers it.
+![nix-seal fill makes up two passwords for a home server and asks for the Cloudflare token](docs/assets/demo.gif)
 
-- **One command to fill in what is missing.** It generates passwords and asks only for the rest.
-- **Safe to publish today, and later.** Every secret is encrypted with ML-KEM-1024 *and* P-384,
-  so recordings of your repository stay useless to a future quantum computer.
-- **Tampering is detected.** The list of secrets, readers and file hashes is signed. A
-  machine refuses anything that you did not sign.
-- **Never in the Nix store, never on disk.** On NixOS and nix-darwin, plaintext exists only in memory.
-- **Made for forks and shared repositories.** Each person has their own directory, key and
-  recovery code. Nobody can read another person's secrets, or sign for their machines.
-- **Small enough to read.** About 9,000 lines of Rust, no `unsafe`, no daemon, no server, no plugins.
+## Why use it
+
+- **It knows what is missing.** nix-seal reads your configuration, makes up passwords and asks only for
+  the rest. Forget one, and the rebuild stops and names the command to run.
+- **A leaked repository stays closed.** Every secret is encrypted twice, with ML-KEM-1024 against
+  future quantum computers and with P-384.
+- **Nobody can slip in a password of their own.** You sign every change. A machine refuses what you did
+  not sign, and keeps what it has.
+- **Not in the Nix store.** On NixOS and nix-darwin, your machine keeps the values only in memory.
+- **You cannot lock yourself out.** A recovery code on paper and a copy of the repository bring
+  everything back, even [without nix-seal](https://nix-forge.github.io/nix-seal/docs/guides/recovery/#without-nix-seal).
+- **Share your configuration, not your passwords.** Whoever forks it gets a key of their own, and is
+  asked for their own values.
+- **Small enough to read.** About 9,000 lines of Rust. No `unsafe`, no daemon, no server.
+
+<img src=".github/assets/who-opens.svg" alt="Your server asks, and the seal opens his letter and shows the backup password. A stranger asks, and the letter stays sealed: copying the repository does not get you the key." width="100%" />
 
 > [!WARNING]
 > nix-seal is new and has not been independently audited. Keep a second copy of anything
@@ -40,60 +44,80 @@ encrypts it for the machines that need it, and stages it in Git. The next rebuil
 
 ## Quick start
 
-You need Nix with flakes. Go to the Git repository of your configuration, on the machine that will
-use the secret:
+You need a flake for NixOS or nix-darwin in a Git repository. Here, the machine is called `server`.
+
+**1. Create your key and add your machine.** Write down the recovery code that `init` prints.
 
 ```console
 $ nix shell github:nix-forge/nix-seal
-$ nix-seal init                         # creates your key and secrets/<you>, prints a recovery code
-$ nix-seal target add desktop --local   # enrols this machine; use its host name
+$ nix-seal init
+$ nix-seal target add server --local      # or --ssh root@server
 ```
 
-Write the recovery code down. Then add the module and name what you need:
+**2. Add the module and say what you need.** This backs up your files every night, with a password that
+you never have to think of, and joins your Tailscale network:
 
 ```nix
 # flake.nix: inputs.nix-seal.url = "github:nix-forge/nix-seal";
-#            nixosSystem { specialArgs = { inherit inputs; }; ... }
-{ config, inputs, ... }:
+#            modules = [ nix-seal.nixosModules.default ./configuration.nix ];
+{ config, ... }:
 {
-  imports = [ inputs.nix-seal.nixosModules.default ]; # or darwinModules, homeModules
-
+  # Printed by nix-seal init
   nixSeal.directory = ./secrets/alice;
-  nixSeal.trustedSigners = [ "<printed by nix-seal init>" ];
+  nixSeal.trustedSigners = [ "..." ];
 
-  nixSeal.secrets.api-token = { };
-  nixSeal.secrets.session-key.generate = true;
+  nixSeal.secrets.backup-password.generate = true;
+  nixSeal.secrets.tailscale-key.description = "Tailscale: Settings, Keys, Generate auth key";
 
-  # Use the path wherever a program expects a file.
-  systemd.services.app.serviceConfig.LoadCredential =
-    "token:${config.nixSeal.secrets.api-token.path}";
+  services.tailscale.enable = true;
+  services.tailscale.authKeyFile = config.nixSeal.secrets.tailscale-key.path;
+
+  services.restic.backups.home = {
+    initialize = true;
+    repository = "/mnt/backup/home";
+    passwordFile = config.nixSeal.secrets.backup-password.path;
+    paths = [ "/home" ];
+  };
 }
 ```
 
-Fill in the values and rebuild as usual:
+**3. Fill in the values and rebuild.**
 
 ```console
-$ nix-seal fill
-$ sudo nixos-rebuild switch --flake .
+$ nix-seal fill server
+$ sudo nixos-rebuild switch --flake .#server
 ```
 
-Forgot one? The rebuild stops and tells you the exact command to run.
+The [full quick start](https://nix-forge.github.io/nix-seal/docs/quick-start/) explains each step, other machines and CI.
 
-The [getting started guide](docs/getting-started.md) covers more machines, Home Manager and macOS.
+## Recipes
+
+Complete configurations to copy, from [`examples/`](examples):
+
+| Recipe | What you get |
+| --- | --- |
+| [Home server](https://nix-forge.github.io/nix-seal/docs/recipes/home-server/) | Paperless with HTTPS and a nightly backup |
+| [Laptop](https://nix-forge.github.io/nix-seal/docs/recipes/laptop/) | your Wi-Fi and your login, from the first boot |
+| [Vaultwarden](https://nix-forge.github.io/nix-seal/docs/recipes/self-hosted-apps/#vaultwarden) | a password manager that can send email |
+| [Grafana](https://nix-forge.github.io/nix-seal/docs/recipes/self-hosted-apps/#grafana) | a real password instead of `admin`/`admin` |
+| [Private flakes](https://nix-forge.github.io/nix-seal/docs/recipes/development/#private-flake-inputs) | a GitHub token that is not in `nix.conf` |
+| [Your own program](https://nix-forge.github.io/nix-seal/docs/recipes/development/#a-program-of-your-own) | a Discord bot that reads its token safely |
+| [Home Manager](https://nix-forge.github.io/nix-seal/docs/recipes/home-manager/) | mail in the terminal, and your SSH key |
+
+Something else? [Use secrets](https://nix-forge.github.io/nix-seal/docs/guides/use-secrets/) shows how to give one to any service.
 
 ## Everyday commands
 
 | I want to | Command |
 | --- | --- |
-| fill in what my configuration needs | `nix-seal fill [HOST]` |
-| add or replace one secret | `nix-seal set NAME` |
-| store a file | `nix-seal set NAME --to HOST < file` |
-| edit a secret in my editor | `nix-seal edit NAME` |
-| read one | `nix-seal show NAME` |
-| share one with another machine | `nix-seal grant NAME --to HOST` |
-| add a machine | `nix-seal target add HOST --ssh root@HOST` |
-| see readers, and what needs a new value | `nix-seal list` |
-| verify everything | `nix-seal check` |
+| fill in what my configuration needs | `nix-seal fill server` |
+| read a password | `nix-seal show backup-password` |
+| change one | `nix-seal set smtp-password` |
+| store a file | `nix-seal set ssh-key --to laptop < ~/.ssh/id_ed25519` |
+| give one to another machine | `nix-seal grant wifi-password --to laptop` |
+| add a machine | `nix-seal target add laptop --ssh root@laptop` |
+| remove a stolen laptop | `nix-seal target remove laptop` |
+| see who can read what, and what to replace | `nix-seal list` |
 
 `nix-seal help COMMAND` explains each one with an example.
 
@@ -101,34 +125,25 @@ The [getting started guide](docs/getting-started.md) covers more machines, Home 
 
 | | nix-seal | [agenix] | [sops-nix] |
 | --- | --- | --- | --- |
-| Post-quantum | always, with P-384 as a second layer | not with SSH keys | optional, with age `-pq` keys |
-| Detects files changed by somebody else | yes, by signature | no | edits, but not a file replaced as a whole |
-| Asks for or generates missing secrets | yes | no | no |
-| Templates | yes | no | yes |
+| Asks for what is missing, and makes up passwords | yes | no | no |
+| Notices a secret changed by someone else | yes, by signature | no | edits, but not a file replaced as a whole |
+| Withstands quantum computers | always, with P-384 as a second layer | not with SSH keys | optional, with age `-pq` keys |
+| Secrets inside a configuration file | yes | no | yes |
 | Cloud KMS or GPG | no | no | yes |
-| Maturity | new | established | established |
+| Years of use | no, it is new | yes | yes |
 
-[docs/comparison.md](docs/comparison.md) has the details, and says when another tool fits better.
-Switching? See [moving from another tool](docs/migrating.md).
+The [full comparison](https://nix-forge.github.io/nix-seal/docs/concepts/comparison/) says when another tool fits better. If you switch, you
+can [move one secret at a time](https://nix-forge.github.io/nix-seal/docs/guides/migrate/).
 
 [agenix]: https://github.com/ryantm/agenix
 [sops-nix]: https://github.com/Mic92/sops-nix
-
-## Documentation
-
-| | |
-| --- | --- |
-| [Getting started](docs/getting-started.md) | first secret, more machines, Home Manager, macOS |
-| [Using secrets](docs/using-secrets.md) | owners, templates, user passwords, restarts |
-| [Several owners and forks](docs/owners.md) | sharing a repository without sharing secrets |
-| [Recovery](docs/recovery.md) | lost keys, stolen machines, Git conflicts, reading files without nix-seal |
-| [Options](https://nix-forge.github.io/nix-seal/options.html) and [commands](https://nix-forge.github.io/nix-seal/commands.html) | complete reference |
-| [Security](SECURITY.md) and [design](docs/design.md) | what is protected, what is not, and why it is built this way |
 
 ## Contributing
 
 Bug reports, questions and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the
 checks and the rules. Report vulnerabilities [privately](SECURITY.md#reporting-a-vulnerability).
+
+If nix-seal is useful to you, a star helps other Nix users find it.
 
 ## License
 

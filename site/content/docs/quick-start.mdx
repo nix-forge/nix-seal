@@ -1,0 +1,165 @@
+---
+title: "Quick start"
+description: "Two secrets on one machine, in five steps: a Tailscale key and a backup password."
+---
+
+At the end, your machine joins your Tailscale network by itself and backs up your files every night.
+If you use neither, follow the steps with a [recipe](./recipes/home-server.mdx) that you do use.
+
+You need a NixOS or nix-darwin configuration that is a flake in a Git repository, and on NixOS, Linux
+6.4 or later. Here, the machine is called `server` and you are `alice`.
+
+<Steps>
+
+<Step>
+
+### Create your key
+
+In your configuration repository:
+
+```console
+$ nix shell github:nix-forge/nix-seal
+$ nix-seal init
+```
+
+It prints two things. Keep both:
+
+- the **recovery code**. Write it on paper, or store it in your password manager. It is shown only once,
+  and it is what saves you if this computer breaks.
+- a few **lines for your configuration**, which you need in step 3.
+
+Your own key is now in `~/.config/nix-seal`, and your encrypted secrets will be in `secrets/alice`.
+Add `--passphrase` to protect the key with a passphrase.
+
+</Step>
+
+<Step>
+
+### Add your machine
+
+```console
+$ nix-seal target add server --local                # you are on it
+$ nix-seal target add server --ssh root@server      # or it is somewhere else
+```
+
+Use its host name, in lowercase. The machine creates a key of its own, and only the public half
+leaves it.
+
+<Callout title="No nix-seal on the other machine yet?">
+  Create the key there with `sudo nix run github:nix-forge/nix-seal -- keygen > server.pem`. Copy that
+  file, which is public, and run `nix-seal target add server --pem server.pem`.
+</Callout>
+
+</Step>
+
+<Step>
+
+### Add the module
+
+In `flake.nix`, add the input and import the module:
+
+```nix title="flake.nix"
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.nix-seal.url = "github:nix-forge/nix-seal";
+  inputs.nix-seal.inputs.nixpkgs.follows = "nixpkgs";
+
+  outputs = inputs: {
+    nixosConfigurations.server = inputs.nixpkgs.lib.nixosSystem {
+      modules = [
+        inputs.nix-seal.nixosModules.default # nix-darwin: darwinModules.default
+        ./configuration.nix
+        ./secrets.nix
+      ];
+    };
+  };
+}
+```
+
+Then create `secrets.nix`. The two `nixSeal` lines are the ones that `nix-seal init` printed:
+
+```nix title="secrets.nix"
+{
+  imports = [ ./quick-start.nix ];
+
+  nixSeal.directory = ./secrets/alice;
+  nixSeal.trustedSigners = [ "..." ];
+}
+```
+
+And say what this machine needs. (`services.restic` is for NixOS. On macOS, name secrets that you use
+there, as in [Home Manager and macOS](./guides/home-manager-and-macos.md).)
+
+<include lang="nix" meta='title="quick-start.nix"'>
+  ../../../examples/quick-start.nix
+</include>
+
+Run `git add` on the new files. Nix does not see files that Git does not know.
+
+</Step>
+
+<Step>
+
+### Fill in the values
+
+```console
+$ nix-seal fill server
+Generated: backup-password
+
+tailscale-key for server (1 to go)
+  Tailscale: Settings, Keys, Generate auth key
+Value (hidden; Enter skips it):
+Saved.
+
+Nothing is missing for server.
+```
+
+`fill` reads your configuration, so it knows what to ask. It saves each value at once, and you can
+stop and continue later.
+
+</Step>
+
+<Step>
+
+### Rebuild
+
+```console
+$ git commit -a
+$ sudo nixos-rebuild switch --flake .#server
+```
+
+Now see that it worked:
+
+```console
+$ tailscale status                              # the machine is in your network
+$ sudo systemctl start restic-backups-home      # runs the first backup now
+$ nix-seal show backup-password                 # on your own computer
+```
+
+</Step>
+
+</Steps>
+
+If a value is missing, the rebuild stops before it changes anything:
+
+```text
+error: nix-seal: 'server' has no access to these secrets yet: tailscale-key.
+      Run: nix-seal fill server
+```
+
+## Check it in CI
+
+`check` verifies every file against your signature. It needs no private key, so it can run on every
+push:
+
+```console
+$ nix run github:nix-forge/nix-seal -- check --dir secrets/alice --signer FINGERPRINT
+```
+
+`FINGERPRINT` is the value in `trustedSigners`.
+
+## Next
+
+- Copy a [recipe](./recipes/home-server.mdx) for something you run.
+- [Use secrets](./guides/use-secrets.md) with any other service.
+- Add a [second machine](./guides/machines.md), or your [home](./guides/home-manager-and-macos.md).

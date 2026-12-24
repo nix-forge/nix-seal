@@ -1,0 +1,9 @@
+{
+  "pages": [
+    "home-server",
+    "laptop",
+    "self-hosted-apps",
+    "development",
+    "home-manager"
+  ]
+}

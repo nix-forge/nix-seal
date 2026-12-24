@@ -1,0 +1,85 @@
+---
+title: "Home server"
+description: "Paperless with HTTPS and a nightly backup. Three secrets, and you type one."
+---
+
+[Paperless](https://docs.paperless-ngx.com) keeps your scanned documents searchable. This server
+opens it at `https://docs.example.com`, gets its own certificate, and backs up every document at
+night. That takes three secrets:
+
+| Secret | What it is for | Where it comes from |
+| --- | --- | --- |
+| `cloudflare-token` | proves to Let's Encrypt that the domain is yours | you create it at Cloudflare |
+| `paperless-admin` | your first login | nix-seal makes it up |
+| `backup-password` | encrypts the backup | nix-seal makes it up |
+
+<Steps>
+<Step>
+
+### Add the configuration
+
+Set up nix-seal as in the [quick start](../quick-start.mdx). Then save this file beside your
+configuration, import it, and change the domain and the addresses:
+
+<include lang="nix" meta='title="home-server.nix"'>
+  ../../../../examples/home-server.nix
+</include>
+
+</Step>
+<Step>
+
+### Create the Cloudflare token
+
+In the Cloudflare dashboard, open **My Profile → API Tokens → Create Token** and take the template
+**Edit zone DNS**. Limit it to the one domain. Cloudflare shows the token once, so leave the page
+open for the next step.
+
+Another DNS provider works too. The [list of providers](https://go-acme.github.io/lego/dns/) says
+which variable it needs.
+
+</Step>
+<Step>
+
+### Fill in the secrets
+
+```console
+$ nix-seal fill server
+Generated: backup-password, paperless-admin
+
+cloudflare-token for server (1 to go)
+  Cloudflare: My Profile, API Tokens, Edit zone DNS
+Value (hidden; Enter skips it):
+Saved.
+```
+
+</Step>
+<Step>
+
+### Rebuild and log in
+
+```console
+$ git commit -a
+$ sudo nixos-rebuild switch --flake .#server
+$ nix-seal show paperless-admin
+```
+
+Run the last command on your own computer. It prints the password that nix-seal made up. Open
+`https://docs.example.com` and log in as `admin`.
+
+</Step>
+</Steps>
+
+## Is the backup useful without the server?
+
+Yes. If the server burns down, you need the backup disk and its password. The password is in your
+repository, so `nix-seal show backup-password` prints it on your computer. If that computer is gone
+too, a copy of the repository and your [recovery code](../guides/recovery.md) are enough.
+
+```console
+$ export RESTIC_PASSWORD="$(nix-seal show backup-password)"
+$ restic -r /mnt/backup/documents restore latest --target ~/restored
+```
+
+To back up to a cloud, add a second secret with the access key, and give it to restic with
+`environmentFile`. A [template](../guides/use-secrets.md#a-program-wants-it-inside-a-configuration-file)
+writes that file.

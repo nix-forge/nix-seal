@@ -1,18 +1,21 @@
-# Moving from another tool
+---
+title: "Migrate from agenix or sops-nix"
+description: "Move one secret at a time, or switch from the first nix-seal."
+---
 
 Both tools can run side by side, because nothing is shared: the paths, keys and
 Nix options differ. Move one secret at a time and remove the old tool last.
 
-1. Run `nix-seal init` and add your targets, as in [getting started](getting-started.md).
+1. Run `nix-seal init` and add your machines, as in [quick start](../quick-start.mdx).
 2. Copy each value through a pipe, so that it never touches the disk:
 
-   ```console
-   $ agenix -d wifi.age | nix-seal set wifi --to desktop
-   $ sops decrypt --extract '["wifi"]' secrets.yaml | nix-seal set wifi --to desktop
-   $ OLD-nix-seal secret reveal ... | nix-seal set wifi --to desktop
-   ```
+    ```console
+    $ agenix -d wifi-password.age | nix-seal set wifi-password --to desktop
+    $ sops decrypt --extract '["wifi-password"]' secrets.yaml | nix-seal set wifi-password --to desktop
+    $ OLD-nix-seal secret reveal ... | nix-seal set wifi-password --to desktop
+    ```
 
-3. Replace the old path in your configuration with `config.nixSeal.secrets.wifi.path`, and rebuild.
+3. Replace the old path in your configuration with `config.nixSeal.secrets.wifi-password.path`, and rebuild.
 4. When nothing uses the old tool, remove it.
 
 Old files in Git stay as weak as they were. If the repository is public, or was
@@ -71,8 +74,8 @@ storage is always in memory, except for standalone Home Manager on macOS.
 | --- | --- |
 | `homeManagerModules.default` | `homeModules.default` |
 | `packages.<system>.nix-seal` | `packages.<system>.default` |
-| `packagesFor` | see [cross-compile](using-secrets.md#cross-compile-for-a-raspberry-pi) |
-| `nix-seal-cms` | no replacement; `openssl cms` of nixpkgs' `openssl_4_1` opens the files, see [recovery](recovery.md#without-nix-seal) |
+| `packagesFor` | see [cross-compile](./machines.md#cross-compile-for-a-raspberry-pi) |
+| `nix-seal-cms` | no replacement; `openssl cms` of nixpkgs' `openssl_4_1` opens the files, see [recovery](./recovery.md#without-nix-seal) |
 | `nix-seal secret prepare`, `rekey` | removed; `set` and `edit` do everything |
 | `nix-seal secret reveal` | `nix-seal show` |
 | `nix-seal secret bootstrap complete` | `nix-seal set` |
@@ -91,7 +94,7 @@ nixSeal.identity = "/mnt/keys/target.key"; # below the same noauto file system
 Mount the volume and create the key with
 `sudo nix-seal keygen --path /mnt/keys/target.key > NAME.pem`. Services that
 need secrets are `wantedBy`, `requires` and `after` `nix-seal.service`, as in
-[using secrets](using-secrets.md#a-key-that-you-unlock-by-hand).
+[using secrets](./machines.md#a-key-that-you-unlock-by-hand).
 
 ### The switch
 
