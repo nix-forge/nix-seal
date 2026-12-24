@@ -228,6 +228,17 @@ pre {
     font-weight: 600;
   }
 
+  /* The labels that nix-seal colours. */
+  & i {
+    color: #7cc7ee;
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  & i.done {
+    color: #8adbae;
+  }
+
   & em {
     color: #ff9c86;
     font-style: normal;

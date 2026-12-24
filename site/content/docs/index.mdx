@@ -19,7 +19,7 @@ machine opens the ones that you gave to it.
 ## How it works
 
 1. **You say what you need**, in your configuration: `nixSeal.secrets.backup-password.generate = true;`.
-2. **`nix-seal fill` gets the values.** It makes up passwords, asks you for the rest, and
+2. **`nix-seal fill` gets the values.** It creates passwords, asks you for the rest, and
     encrypts each one for the machine that needs it.
 3. **You rebuild as usual.** The machine decrypts its secrets into memory and hands each one, as a
     file, to the service that needs it.

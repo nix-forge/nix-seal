@@ -84,7 +84,7 @@ const situations = [
 
 const comparison = [
   ["Asks for what is missing", "Yes", "No", "No"],
-  ["Makes up passwords for you", "Yes", "No", "No"],
+  ["Creates passwords for you", "Yes", "No", "No"],
   [
     "Notices a secret changed by someone else",
     "Yes, by signature",
@@ -146,9 +146,9 @@ export default function HomePage() {
       </section>
 
       <section className={`${band} py-20`}>
-        <Heading title="Three secrets, and you type one">
+        <Heading title="nix-seal creates your passwords">
           This server runs Paperless, a home for scanned documents, with HTTPS
-          and a nightly backup. You say what it needs. nix-seal makes up the two
+          and a nightly backup. You say what it needs. nix-seal creates the two
           passwords and asks you for the token.
         </Heading>
         <div className="mt-10 grid items-start gap-5 lg:grid-cols-2">
@@ -159,14 +159,17 @@ export default function HomePage() {
           />
           <Terminal>
             <b>$ nix-seal fill server</b>
-            {"\nReading the configuration of server ...\nGenerated: "}
-            <b>backup-password, paperless-admin</b>
-            {"\n\n"}
-            <b>cloudflare-token</b>
+            {"\nReading the configuration of server ...\n"}
+            <i className="done">Generated:</i>
             {
-              " for server (1 to go)\n  Cloudflare: My Profile, API Tokens\nValue (hidden; Enter skips it):\nSaved.\n\n"
+              " backup-password, paperless-admin\n\ncloudflare-token for server (1 to go)\n  Cloudflare: My Profile, API Tokens\nValue (hidden; Enter skips it):\n"
             }
-            <b>Nothing is missing for server.</b>
+            <i className="done">Saved.</i>
+            {"\n\n"}
+            <i>Next:</i>
+            {
+              " commit the change in Git and rebuild: server\nNothing is missing for server."
+            }
           </Terminal>
         </div>
         <div className="mt-14 grid items-center gap-x-5 gap-y-6 lg:grid-cols-2">
