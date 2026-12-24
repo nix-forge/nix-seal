@@ -51,16 +51,23 @@
             LD_LIBRARY_PATH = lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ];
             inputsFrom = [ self.packages.${system}.default ];
             packages = [
+              pkgs.actionlint
               pkgs.cargo-deny
               pkgs.cargo-fuzz
               pkgs.cargo-mutants
               pkgs.cargo-nextest
               pkgs.clippy
               pkgs.deadnix
+              pkgs.editorconfig-checker
+              pkgs.gitleaks
               pkgs.nixfmt
               pkgs.openssl_4_1
+              pkgs.pinact
+              pkgs.prek
               pkgs.rustfmt
               pkgs.statix
+              pkgs.typos
+              pkgs.zizmor
             ];
           };
         }

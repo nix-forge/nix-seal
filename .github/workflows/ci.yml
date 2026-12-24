@@ -29,6 +29,9 @@ jobs:
       - uses: nix-forge/ci/actions/setup-nix@4ab5625bc19dccae2adc7e1dcfb0c5d3661892f4 # v2.14.0
       - name: Tests, lints, modules, virtual machines and documentation
         run: nix flake check --print-build-logs
+      - name: Commit hooks, on all files
+        if: matrix.system == 'x86_64-linux'
+        run: nix develop --command prek run --all-files --show-diff-on-failure
       - name: Known vulnerabilities in dependencies
         if: matrix.system == 'x86_64-linux'
         run: nix develop --command cargo deny --locked check advisories

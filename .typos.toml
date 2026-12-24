@@ -1,0 +1,14 @@
+[files]
+extend-exclude = ["*.svg", "*.lock", "site/bun.lock", "crates/*/tests/golden/"]
+
+[default.extend-words]
+# OFlags::WRONLY, `openssl -passin`, and the .intoto.jsonl files of a release
+intoto = "intoto"
+WRONLY = "WRONLY"
+passin = "passin"
+
+[type.rust.extend-words]
+# Tests with half a word or a typing error in them
+fo = "fo"
+shwo = "shwo"
+valu = "valu"
