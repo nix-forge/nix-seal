@@ -67,6 +67,12 @@ all new files; refuse if Git or another clone changed the state meanwhile; write
 each atomically, manifest last; `git add` exactly the changed paths. A failed
 command leaves the previous state usable.
 
+`completions/` has a file each for Bash, Zsh and Fish, which the package installs. They take names
+from `seal.json` with `sed`, and never run `nix-seal`, Nix or a key: Tab must not record a state as
+known, ask anything or be slow. That `seal.json` is not verified, so only names with the allowed
+characters are offered, and no shell expands them. A check asks each shell and compares the answers with
+the help.
+
 ### Which directory
 
 Without `--dir`, search upward from the working directory for a `secrets/` with at least one

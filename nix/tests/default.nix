@@ -68,6 +68,31 @@ in
         touch $out
       '';
 
+  # What each shell offers for Tab, compared with the help. ShellCheck reads no Fish or Zsh.
+  completions =
+    pkgs.runCommand "nix-seal-completions"
+      {
+        nativeBuildInputs = [
+          package
+          pkgs.bashInteractive
+          pkgs.fish
+          pkgs.shellcheck
+          pkgs.zsh
+        ];
+      }
+      ''
+        shellcheck --shell=bash ${../../completions/nix-seal.bash}
+        shellcheck --shell=bash --severity=warning ${./completions.sh}
+        fish --no-execute ${../../completions/nix-seal.fish}
+        zsh -n ${../../completions/nix-seal.zsh}
+        # Where the shells look for them.
+        test -s ${package}/share/bash-completion/completions/nix-seal.bash
+        test -s ${package}/share/fish/vendor_completions.d/nix-seal.fish
+        test -s ${package}/share/zsh/site-functions/_nix-seal
+        bash ${./completions.sh} ${../../completions} ${./secrets}
+        touch $out
+      '';
+
   modules = import ./modules.nix { inherit pkgs; };
 
   # The documentation shows these files, so they must fit the NixOS of today. home.nix is not

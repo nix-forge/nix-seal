@@ -14,4 +14,5 @@ prototype, but no code, file format, option or command. See
 - Several owners can share a repository without sharing secrets.
 - Modules for NixOS, nix-darwin and Home Manager, with templates, passwords for accounts and restarts
   of units whose secrets changed.
+- Tab completes commands, options and names in Bash, Zsh and Fish.
 - A recovery code that restores everything, also with nothing but OpenSSL.
