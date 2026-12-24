@@ -11,6 +11,7 @@ prototype, but no code, file format, option or command. See
 
 - Every secret is encrypted with ML-KEM-1024 around P-384, and the directory is signed with ML-DSA-87.
 - `nix-seal fill` generates or asks for whatever a configuration needs.
+- Messages have colours on a terminal, unless `NO_COLOR` is set.
 - Several owners can share a repository without sharing secrets.
 - Modules for NixOS, nix-darwin and Home Manager, with templates, passwords for accounts and restarts
   of units whose secrets changed.

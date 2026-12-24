@@ -13,7 +13,7 @@ use rustix::termios::{
 use seal_core::{MAX_SECRET, Secret};
 
 use crate::error::{Context as _, Error, Result};
-use crate::text::printable;
+use crate::text::{coloured, printable};
 
 const CONTROL_C: u8 = 0x03;
 const CONTROL_D: u8 = 0x04;
@@ -38,9 +38,14 @@ pub(crate) fn is_interactive() -> bool {
 }
 
 /// Print a message on stderr. Never a secret value.
+#[expect(clippy::disallowed_methods, reason = "reads NO_COLOR and TERM")]
 pub(crate) fn say(message: impl std::fmt::Display) {
     // Names and paths in it may come from someone else.
-    let message = printable(&format!("{message}\n"));
+    let mut message = printable(&format!("{message}\n"));
+    let is = |name, value: &str| std::env::var_os(name).unwrap_or_default() == *value;
+    if isatty(stdio::stderr()) && is("NO_COLOR", "") && !is("TERM", "dumb") {
+        message = coloured(&message);
+    }
     match write_all(stdio::stderr(), message.as_bytes()) {
         // There is no other place to report to.
         Ok(()) | Err(_) => {}

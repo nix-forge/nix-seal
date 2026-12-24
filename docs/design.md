@@ -62,6 +62,11 @@ add a recipient and wait for the next edit to encrypt to it.
 Global options: `--dir DIR` (default: see "Which directory"), `--identity FILE` (or `NIX_SEAL_IDENTITY`), `--signer SHA512`
 (who must have signed the present state, see Trust) and `--yes`.
 
+Messages go to stderr, results to stdout. On a terminal, labels at the start of a line, such as
+`Error:` and `Next:`, have a colour of its theme. Nothing else has: names and paths can come from
+somebody else, and their control characters are shown as escapes first. `NO_COLOR` and `TERM=dumb`
+turn it off.
+
 Every mutation: take a lock; verify the current state with the admin key; build
 all new files; refuse if Git or another clone changed the state meanwhile; write
 each atomically, manifest last; `git add` exactly the changed paths. A failed

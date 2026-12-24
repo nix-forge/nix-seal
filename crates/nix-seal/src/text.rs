@@ -56,6 +56,22 @@ pub(crate) fn printable(text: &str) -> String {
     out
 }
 
+/// Colour the labels that start a line. Only for text that is [`printable`].
+pub(crate) fn coloured(message: &str) -> String {
+    let colour = |line: &str| {
+        let label = line.split_inclusive([':', '.']).next().unwrap_or_default();
+        let code = match label {
+            "Error:" => 31,
+            "Warning:" => 33,
+            "Next:" => 36,
+            "Generated:" | "Shared:" | "Saved." => 32,
+            _ => return line.to_owned(),
+        };
+        line.replacen(label, &format!("\u{1b}[1;{code}m{label}\u{1b}[0m"), 1)
+    };
+    message.split_inclusive('\n').map(colour).collect()
+}
+
 /// Text of somebody else, as at most one line of a small terminal. What continues
 /// on the next line could look like a message of this program.
 pub(crate) fn one_line(text: &str) -> String {
@@ -107,7 +123,7 @@ fn is_leap(year: u64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{date, one_line, printable, quote};
+    use super::{coloured, date, one_line, printable, quote};
 
     #[test]
     fn dates() {
@@ -148,6 +164,21 @@ mod tests {
         // An invisible letter, two columns wide.
         assert_eq!(one_line(&"\u{3164}".repeat(76)).chars().count(), 37);
         assert_eq!(one_line(&"\u{1b}".repeat(76)).len(), 75);
+    }
+
+    #[test]
+    fn only_labels_have_a_colour() {
+        for (message, expected) in [
+            (
+                "Error: no Error: here\nNext: run x\n",
+                "\u{1b}[1;31mError:\u{1b}[0m no Error: here\n\u{1b}[1;36mNext:\u{1b}[0m run x\n",
+            ),
+            ("Saved.", "\u{1b}[1;32mSaved.\u{1b}[0m"),
+            ("Saved in /a\n  Error: b", "Saved in /a\n  Error: b"),
+            ("", ""),
+        ] {
+            assert_eq!(coloured(message), expected);
+        }
     }
 
     #[test]

@@ -175,6 +175,22 @@ impl Lab {
         (run, shown)
     }
 
+    /// What a terminal gets when stderr goes there.
+    pub(crate) fn messages_on_terminal(&self, args: &[&str], variables: &[(&str, &str)]) -> String {
+        let (main, terminal) = pty();
+        let mut command = self.command(args);
+        command.envs(variables.iter().copied());
+        command.stdin(Stdio::null()).stdout(Stdio::null());
+        command.stderr(terminal.try_clone().unwrap());
+        command.status().unwrap();
+        rustix::io::write(&terminal, b"<end>").unwrap();
+        let mut shown = String::new();
+        while !shown.contains("<end>") {
+            read_some(&main, &mut shown);
+        }
+        shown
+    }
+
     /// Run with a file on stdin while the terminal is only `/dev/tty`. Needs the
     /// program `setsid`; without it, gives `None`.
     pub(crate) fn type_beside_file(
