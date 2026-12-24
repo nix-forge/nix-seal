@@ -1,6 +1,6 @@
 ---
 title: "Home server"
-description: "Paperless with HTTPS and a nightly backup. Three secrets, and you type one."
+description: "Paperless with HTTPS and a nightly backup. nix-seal creates the two passwords, and you paste one token."
 ---
 
 [Paperless](https://docs.paperless-ngx.com) keeps your scanned documents searchable. This server
@@ -63,7 +63,7 @@ $ sudo nixos-rebuild switch --flake .#server
 $ nix-seal show paperless-admin
 ```
 
-Run the last command on your own computer. It prints the password that nix-seal made up. Open
+Run the last command on your own computer. It prints the password that nix-seal created. Open
 `https://docs.example.com` and log in as `admin`.
 
 </Step>

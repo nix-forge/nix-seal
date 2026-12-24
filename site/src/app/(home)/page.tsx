@@ -84,7 +84,7 @@ const situations = [
 
 const comparison = [
   ["Asks for what is missing", "Yes", "No", "No"],
-  ["Makes up passwords for you", "Yes", "No", "No"],
+  ["Creates passwords for you", "Yes", "No", "No"],
   [
     "Notices a secret changed by someone else",
     "Yes, by signature",
@@ -146,9 +146,9 @@ export default function HomePage() {
       </section>
 
       <section className={`${band} py-20`}>
-        <Heading title="Three secrets, and you type one">
+        <Heading title="nix-seal creates your passwords">
           This server runs Paperless, a home for scanned documents, with HTTPS
-          and a nightly backup. You say what it needs. nix-seal makes up the two
+          and a nightly backup. You say what it needs. nix-seal creates the two
           passwords and asks you for the token.
         </Heading>
         <div className="mt-10 grid items-start gap-5 lg:grid-cols-2">

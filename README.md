@@ -17,13 +17,14 @@
 <br />
 
 nix-seal encrypts the passwords, tokens and keys that your configuration needs. It asks for each one
-once, and your next rebuild puts it where it belongs. This server needs three, and you type one:
+once, and your next rebuild puts it where it belongs. This home server
+needs three secrets. nix-seal creates the two passwords, and you paste the Cloudflare token:
 
-<img src="docs/assets/demo.svg" alt="A NixOS file asks for three secrets. nix-seal fill makes up two passwords and asks for the Cloudflare token. After a rebuild, Paperless, the nightly backup and the HTTPS certificate have theirs. A stranger who cloned the repository cannot open any." width="100%" />
+<img src="docs/assets/demo.svg" alt="A NixOS file asks for three secrets. nix-seal fill creates two passwords and asks for the Cloudflare token. After a rebuild, Paperless, the nightly backup and the HTTPS certificate have theirs. A stranger who cloned the repository cannot open any." width="100%" />
 
 ## Why use it
 
-- **It knows what is missing.** nix-seal reads your configuration, makes up passwords and asks only for
+- **It knows what is missing.** nix-seal reads your configuration, creates passwords and asks only for
   the rest. Forget one, and the rebuild stops and names the command to run.
 - **A leaked repository stays closed.** Every secret is encrypted twice, with ML-KEM-1024 against
   future quantum computers and with P-384.
@@ -125,7 +126,7 @@ Something else? [Use secrets](https://nix-forge.github.io/nix-seal/docs/guides/u
 
 | | nix-seal | [agenix] | [sops-nix] |
 | --- | --- | --- | --- |
-| Asks for what is missing, and makes up passwords | yes | no | no |
+| Asks for what is missing, and creates passwords | yes | no | no |
 | Notices a secret changed by someone else | yes, by signature | no | edits, but not a file replaced as a whole |
 | Withstands quantum computers | always, with P-384 as a second layer | not with SSH keys | optional, with age `-pq` keys |
 | Secrets inside a configuration file | yes | no | yes |
