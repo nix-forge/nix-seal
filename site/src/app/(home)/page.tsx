@@ -159,14 +159,17 @@ export default function HomePage() {
           />
           <Terminal>
             <b>$ nix-seal fill server</b>
-            {"\nReading the configuration of server ...\nGenerated: "}
-            <b>backup-password, paperless-admin</b>
-            {"\n\n"}
-            <b>cloudflare-token</b>
+            {"\nReading the configuration of server ...\n"}
+            <i className="done">Generated:</i>
             {
-              " for server (1 to go)\n  Cloudflare: My Profile, API Tokens\nValue (hidden; Enter skips it):\nSaved.\n\n"
+              " backup-password, paperless-admin\n\ncloudflare-token for server (1 to go)\n  Cloudflare: My Profile, API Tokens\nValue (hidden; Enter skips it):\n"
             }
-            <b>Nothing is missing for server.</b>
+            <i className="done">Saved.</i>
+            {"\n\n"}
+            <i>Next:</i>
+            {
+              " commit the change in Git and rebuild: server\nNothing is missing for server."
+            }
           </Terminal>
         </div>
         <div className="mt-14 grid items-center gap-x-5 gap-y-6 lg:grid-cols-2">
