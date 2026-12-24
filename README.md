@@ -119,7 +119,8 @@ Something else? [Use secrets](https://nix-forge.github.io/nix-seal/docs/guides/u
 | remove a stolen laptop | `nix-seal target remove laptop` |
 | see who can read what, and what to replace | `nix-seal list` |
 
-`nix-seal help COMMAND` explains each one with an example.
+`nix-seal help COMMAND` explains each one with an example. In Bash, Zsh and Fish, <kbd>Tab</kbd> completes
+commands, options and the names of your secrets and machines.
 
 ## How it compares
 
