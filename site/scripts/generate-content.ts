@@ -85,9 +85,10 @@ for (const { from, to, title, description } of rootDocuments) {
 }
 
 mkdirSync(join(repoRoot, "site/public"), { recursive: true });
-for (const asset of [".github/assets/logo.svg", "docs/assets/demo.gif"]) {
-  cpSync(join(repoRoot, asset), join(repoRoot, "site/public", posix.basename(asset)));
-}
+cpSync(
+  join(repoRoot, ".github/assets/logo.svg"),
+  join(repoRoot, "site/public/logo.svg"),
+);
 
 function readData(name: string) {
   const file = join(repoRoot, "site/data", name);

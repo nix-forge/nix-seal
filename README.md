@@ -19,7 +19,7 @@
 nix-seal encrypts the passwords, tokens and keys that your configuration needs. It asks for each one
 once, and your next rebuild puts it where it belongs. This server needs three, and you type one:
 
-![nix-seal fill makes up two passwords for a home server and asks for the Cloudflare token](docs/assets/demo.gif)
+<img src="docs/assets/demo.svg" alt="A rebuild stops and names three missing secrets. nix-seal fill makes up two passwords and asks for the Cloudflare token. After the next rebuild, Paperless, the nightly backup and the HTTPS certificate have theirs. A stranger who cloned the repository cannot open any." width="100%" />
 
 ## Why use it
 
