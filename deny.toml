@@ -3,7 +3,11 @@ version = 2
 yanked = "deny"
 # Normal builds must contain no affected RSA implementation. The independently
 # resolved offline migration executable has its own narrowly scoped policy.
-ignore = []
+# RUSTSEC-2026-0620 affects curve25519-dalek 4.1.3 only when a nightly compiler
+# builds it: only then does it select the faulty AVX-512 backend. nix-seal is
+# built with stable Rust. age 0.12.1 and ssh-key 0.6.7 need the 4.x series, which
+# has no fixed release. curve25519-dalek 5 is updated to the fixed 5.1.0.
+ignore = ["RUSTSEC-2026-0620"]
 
 [licenses]
 version = 2

@@ -1,0 +1,6 @@
+[advisories]
+# age 0.12.1 and ssh-key 0.6.7 need curve25519-dalek 4.x, which has no fixed
+# release. Fuzz targets handle generated test data only, and a wrong AVX-512
+# result there cannot reach a real secret. See ../deny.toml for the released
+# programs, which stable Rust builds without the faulty backend.
+ignore = ["RUSTSEC-2026-0620"]
