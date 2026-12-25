@@ -21,14 +21,25 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
+      checks: read # See which checks passed on the base commit.
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: nix-forge/ci/actions/setup-nix@4ab5625bc19dccae2adc7e1dcfb0c5d3661892f4 # v2.14.0
+      - uses: nix-forge/ci/actions/setup-nix@869115c874899fac848c43fffbe03fe0a030782a # trial
+      - name: Evaluate every output
+        run: nix flake check --no-build
+      # A check is skipped only if its inputs are identical to the base commit,
+      # and this job passed there. A manual run builds everything.
       - name: Tests, lints, modules, virtual machines and documentation
-        run: nix flake check --print-build-logs
+        uses: nix-forge/ci/actions/flake-checks@d96767262b3ab06aab56c5fba1187e46cdb43a4a # trial
+        with:
+          system: ${{ matrix.system }}
+          base-success-checks: '["check (${{ matrix.system }})"]'
+          eval-batch-size: "8"
+          max-jobs: auto
+          cores: "0"
       - name: Commit hooks, on all files
         if: matrix.system == 'x86_64-linux'
         run: nix develop --command prek run --all-files --show-diff-on-failure

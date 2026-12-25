@@ -26,6 +26,7 @@ change that document first.
 | while you work | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked`, `cargo nextest run --workspace --locked` |
 | before a push, by the hooks | `nix flake check -L`, and advisories for dependencies |
 | after changing the documentation | the site build below, which also checks the links |
+| for a pull request, in CI | the same on three platforms, without checks that are identical on `main` and passed there |
 | weekly, in CI | advisories, fuzzing, mutation tests, reproducible build |
 
 Mutation tests run changed code. Run them only where a stray delete does no harm, as CI does.
