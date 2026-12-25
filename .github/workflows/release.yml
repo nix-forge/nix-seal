@@ -19,7 +19,7 @@ jobs:
             system: aarch64-linux
           - name: aarch64-darwin
             system: aarch64-darwin
-    uses: nix-forge/ci/.github/workflows/slsa-nix-seal-release.yml@4ab5625bc19dccae2adc7e1dcfb0c5d3661892f4 # v2.8.0-compatible SLSA builder
+    uses: nix-forge/ci/.github/workflows/slsa-nix-seal-release.yml@cb089ecfb83ac9ec61ed64261a2a344db0c69767 # v2.15.0-compatible SLSA builder
     with:
       system: ${{ matrix.system }}
     permissions:
