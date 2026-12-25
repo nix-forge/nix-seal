@@ -76,11 +76,13 @@ does not change the credential used by the service.
 1. Disable and quarantine the compromised identity. Do not use it again to
    decrypt or rekey values. Identify every administrator/recovery identity and
    secret policy that references it.
+
 2. Generate or provision a replacement administrator/recovery recipient using an
    offline or hardware-backed process. Add the new public identity and remove or
    rotate the old public identity in the reviewed TOML/Nix plan. Keep the old
    identity only long enough to complete an explicitly approved historical
    recovery, never in the new default policy.
+
 3. Compile and inspect the replacement plan:
 
    ```console
@@ -117,13 +119,16 @@ does not change the credential used by the service.
    in the same reviewed change; never delete the old source until the new
    ciphertext has passed an independent round-trip check. Repeat for every
    affected source or use an explicitly reviewed bulk adapter.
+
 5. Rebuild target artifacts from the new plan. `provision` is dry-run-first;
    only add `--execute` after reviewing every target and generation. Export the
    ciphertext-only cache to the deployment host and activate normally.
+
 6. Rotate application credentials for any service whose value may have been
    decrypted. Use `nix-seal rotate --plan plan.v2.json --secret <id>` with the
    replacement value supplied through a protected stream, then reprovision and
    restart/reload only after the complete generation switches.
+
 7. Treat all old Git ciphertext and old cache artifacts as exposed. Retain them
    only when required for incident evidence; otherwise use repository retention
    controls and cache GC, understanding that secure deletion cannot be
@@ -152,9 +157,11 @@ does not change the credential used by the service.
 1. Stop artifact publication and record the affected signer fingerprint. A
    signing key authenticates policy approval; it is separate from decryption
    identities and does not itself decrypt ciphertext.
+
 2. Generate a replacement signing key on a clean machine. Add its public key to
    the relevant `approvalPolicies`, remove the compromised key, and choose an
    explicit threshold that remains satisfiable by the remaining trusted signers.
+
 3. Compile and validate the plan, then reprovision every target artifact with
    the replacement signer set. Verify each artifact before deployment:
 
@@ -166,6 +173,7 @@ does not change the credential used by the service.
    ```
 
    Add `--execute` only after the complete dry-run report has been reviewed.
+
 4. Remove stale artifacts with `nix-seal cache gc` after confirming the active
    plan and signer threshold. Activation must reject old envelopes because the
    current plan no longer trusts the compromised signer.
