@@ -79,7 +79,7 @@ let
   nixos =
     evaluate
       {
-        specialArgs.utils = import "${pkgs.path}/nixos/lib/utils.nix" {
+        specialArgs.utils = import (pkgs.path + "/nixos/lib/utils.nix") {
           inherit lib pkgs;
           config = { };
         };
