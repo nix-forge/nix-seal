@@ -11,7 +11,7 @@ avoid-breaking-exported-api = false
 warn-on-all-wildcard-imports = true
 
 disallowed-methods = [
-  { path = "seal_core::Secret::expose", reason = "Plaintext leaves its wrapper only in reviewed modules." },
+  { path = "seal_core::secret::Secret::expose", reason = "Plaintext leaves its wrapper only in reviewed modules." },
   { path = "std::fs::read", reason = "Use seal_fs::read_bounded." },
   { path = "std::fs::read_to_string", reason = "Use seal_fs::read_bounded." },
   { path = "std::fs::write", reason = "Use seal_fs::write_private." },

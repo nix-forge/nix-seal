@@ -117,7 +117,7 @@ impl Filling<'_> {
     fn put(&mut self, name: &SecretName, value: &Secret) -> Result<()> {
         let is_new = !self.exists(name);
         let need = self.needs.get(name).filter(|_| is_new);
-        let targets = need.map(|need| need.targets.clone()).unwrap_or_default();
+        let targets = need.map_or_default(|need| need.targets.clone());
         self.store.prepare(name, targets)?;
         self.store.seal(name, value)?;
         let readers = &self.store.entry(name)?.targets;
@@ -187,9 +187,7 @@ impl Filling<'_> {
 
     fn describe_share(&self, name: &SecretName) -> Result<String> {
         let need = self.needs.get(name);
-        let new = need
-            .map(|need| self.lacking(name, need))
-            .unwrap_or_default();
+        let new = need.map_or_default(|need| self.lacking(name, need));
         let readers = text::readers(&self.store.entry(name)?.targets);
         Ok(format!(
             "  {name}  new: {}  now: {readers}\n",

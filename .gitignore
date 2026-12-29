@@ -20,3 +20,7 @@ site/content/docs/concepts/design.md
 site/content/docs/concepts/security.md
 site/content/docs/project/contributing.md
 site/content/docs/project/changelog.md
+
+# Compiled Python, which embeds local paths.
+__pycache__/
+*.pyc
