@@ -109,7 +109,7 @@ pub(crate) fn edit(
     old: Option<&Secret>,
 ) -> Result<Option<Secret>> {
     let dir = PrivateDir::create(environment)?;
-    let old = old.map(Secret::expose).unwrap_or_default();
+    let old = old.map_or_default(Secret::expose);
     // The real name lets the editor recognise the file type.
     let file_name = name.as_str().rsplit('/').next().unwrap_or("value");
     let file = dir.parent.path().join(&dir.name).join(file_name);

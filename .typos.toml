@@ -1,5 +1,12 @@
 [files]
-extend-exclude = ["*.svg", "*.lock", "site/bun.lock", "crates/*/tests/golden/"]
+# .gitleaks.toml lists random test keys, whose fragments read as typing errors.
+extend-exclude = [
+  "*.svg",
+  "*.lock",
+  "site/bun.lock",
+  "crates/*/tests/golden/",
+  ".gitleaks.toml",
+]
 
 [default.extend-words]
 # OFlags::WRONLY, `openssl -passin`, and the .intoto.jsonl files of a release

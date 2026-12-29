@@ -389,6 +389,22 @@ fn limits_also_hold_when_reading() {
     }
 }
 
+/// Both sizes are otherwise valid, so only the limit can tell them apart.
+#[test]
+fn the_size_limit_is_exact() {
+    let mut layer = outer(&seal_value(&vec![0; MAX_SECRET], 1));
+    let missing = MAX_ENVELOPE - layer.write().len();
+    layer.ciphertext.resize(layer.ciphertext.len() + missing, 0);
+    let largest = layer.write();
+    assert_eq!(largest.len(), MAX_ENVELOPE);
+    assert!(Envelope::parse(&largest).is_ok());
+    layer.ciphertext.push(0);
+    let too_large = layer.write();
+    assert_eq!(too_large.len(), MAX_ENVELOPE + 1);
+    assert!(Layer::<KemEntry>::parse(&too_large).is_some());
+    assert_eq!(Envelope::parse(&too_large), Err(Error::Envelope));
+}
+
 /// Every change inside the outer layer, as if its authentication had failed.
 #[test]
 fn every_flipped_bit_of_the_inner_layer_is_refused() {
